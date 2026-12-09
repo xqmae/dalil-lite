@@ -1,17 +1,30 @@
-# dalil_lite
+# Dalil Lite
 
-A new Flutter project.
+Accessible, local-first PDF reader with Arabic (including *tashkil*) and English support, offline OCR, and optional cloud study assistance.
 
-## Getting Started
+**Target Platforms:** Windows 10/11 (64-bit) & Android 10+ (API 29+)
 
-This project is a starting point for a Flutter application.
+## Repository Layout
 
-A few resources to get you started if this is your first Flutter project:
+- `AGENTS.md` — Coding-agent rules, verification commands, package allowlist, and guardrails
+- `SPEC.md` — Full product, architecture, SQLite schema, OCR, and API specification
+- `PLAN.md` — Sequential execution checklist (`T-01`–`T-26`) and acceptance criteria (`AC-01`–`AC-24`)
+- `docs/DESIGN_RATIONALE.md` — Design rationales and glossary explaining key architecture choices
+- `docs/decisions/` — Human Gate verdicts (`gate1_nvda.md`–`gate4_auth.md`)
+- `app/` — Flutter client (Windows & Android, English & Arabic UI)
+- `backend/` — Python/FastAPI HTTPS Cloud AI proxy (Phase 5+)
+- `.fvmrc` — Pinned Flutter SDK version (`3.50.0` / Dart `3.14.0`)
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Local Development (FVM)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+**Prerequisites:** Windows Developer Mode + Visual Studio C++ desktop toolchain (CMake + MSVC); Android SDK (API 29+) + Java 17 (Temurin).
+
+Run Flutter commands from `app/`:
+
+```bash
+cd app
+fvm flutter pub get --enforce-lockfile
+fvm dart format --output=none --set-exit-if-changed .
+fvm flutter analyze --fatal-infos
+fvm flutter test
+```
