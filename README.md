@@ -13,11 +13,18 @@ Accessible, local-first PDF reader with Arabic (including *tashkil*) and English
 - `docs/decisions/` — Human Gate verdicts (`gate1_nvda.md`–`gate4_auth.md`)
 - `app/` — Flutter client (Windows & Android, English & Arabic UI)
 - `backend/` — Python/FastAPI HTTPS Cloud AI proxy (Phase 5+)
+- `.githooks/` — Tracked `pre-commit` (fast staged guardrails) and path-aware `pre-push` hooks
 - `.fvmrc` — Pinned Flutter SDK version (`3.50.0` / Dart `3.14.0`)
 
 ## Local Development (FVM)
 
 **Prerequisites:** Windows Developer Mode + Visual Studio C++ desktop toolchain (CMake + MSVC); Android SDK (API 29+) + Java 17 (Temurin).
+
+Enable the tracked Git hooks once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
 
 Run Flutter commands from `app/`:
 

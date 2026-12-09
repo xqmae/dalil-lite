@@ -22,6 +22,7 @@ Operational rules, verification commands, package allowlist, and non-negotiable 
 - **Pinned SDK:** Flutter `3.50.0` (stable) / Dart `^3.14.0` via root `.fvmrc` and `app/pubspec.yaml`.
 - **Supported Targets:** Windows 10/11 (64-bit) & Android 10+ (`minSdk = 29`) only. Never re-add `ios/`, `linux/`, `macos/`, or `web/`.
 - **Platform Prerequisites:** Windows Developer Mode + Visual Studio C++ desktop toolchain (CMake + MSVC); Android SDK (API 29+) + Java 17 (Temurin).
+- **Local Git Hooks (once per clone):** `git config core.hooksPath .githooks` (enables fast staged `pre-commit` guardrails and path-aware `pre-push` verification; CI remains the authoritative gate).
 - **Flutter client root:** `app/` (run all `fvm flutter` / `fvm dart` commands inside `app/`).
 - **Backend root (Phase 5+):** `backend/` (Python + FastAPI).
 
@@ -55,6 +56,7 @@ pytest
 3. **Scheduled Decisions (`[DECISION]`):** Pause and get explicit user approval before implementing any task tagged `[DECISION]` (none currently open — `T-18` Google Cloud Run + Firestore and `T-21` unlimited local conversation retention are specified in [SPEC.md §7](SPEC.md#7-auth-backend-proxy-cloud-ai--zero-billing-guardrails)).
 4. **No Scope Creep:** Do not add custom keyboard shortcuts, custom touch gestures, cloud sync, Google ML Kit, or unapproved packages.
 5. **Branching Workflow:** Work on one clean branch per task (e.g., `feat/t01-platform-baseline`) so CI checks each PR before merging into `main`.
+6. **Local Git Hooks Auto-Setup:** Before your first commit on a clone, check `git config --get core.hooksPath`; if not `.githooks`, run `git config core.hooksPath .githooks` so teammates who skipped setup still get `.githooks/` protection.
 
 ---
 
@@ -108,6 +110,7 @@ State management & routing use Flutter built-ins only (`ChangeNotifier` / `Value
 ```text
 dalil-lite/
 ├── .fvmrc                         # Pinned Flutter SDK version (3.50.0)
+├── .githooks/                     # Tracked pre-commit & path-aware pre-push hooks
 ├── AGENTS.md                      # Agent rules, commands & guardrails (this file)
 ├── SPEC.md                        # Full product & technical specification
 ├── PLAN.md                        # Sequential checklist (T-01–T-26) & ACs (AC-01–AC-24)
