@@ -18,7 +18,7 @@ Accessible, local-first PDF reader with Arabic (including *tashkil*) and English
 
 ## Local Development (FVM)
 
-**Prerequisites:** Windows Developer Mode + Visual Studio C++ desktop toolchain (CMake + MSVC); Android SDK (API 29+) + Java 17 (Temurin).
+**Prerequisites:** Windows Developer Mode + Visual Studio C++ desktop toolchain (CMake + MSVC + **C++ ATL** for `flutter_secure_storage`); Android SDK (API 29+) + Java 17 (Temurin).
 
 Enable the tracked Git hooks once per clone:
 

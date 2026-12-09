@@ -21,7 +21,7 @@ Operational rules, verification commands, package allowlist, and non-negotiable 
 
 - **Pinned SDK:** Flutter `3.50.0` (stable) / Dart `^3.14.0` via root `.fvmrc` and `app/pubspec.yaml`.
 - **Supported Targets:** Windows 10/11 (64-bit) & Android 10+ (`minSdk = 29`) only. Never re-add `ios/`, `linux/`, `macos/`, or `web/`.
-- **Platform Prerequisites:** Windows Developer Mode + Visual Studio C++ desktop toolchain (CMake + MSVC); Android SDK (API 29+) + Java 17 (Temurin).
+- **Platform Prerequisites:** Windows Developer Mode + Visual Studio C++ desktop toolchain (CMake + MSVC + **C++ ATL** for `flutter_secure_storage`); Android SDK (API 29+) + Java 17 (Temurin).
 - **Local Git Hooks (once per clone):** `git config core.hooksPath .githooks` (enables fast staged `pre-commit` guardrails and path-aware `pre-push` verification; CI remains the authoritative gate).
 - **Flutter client root:** `app/` (run all `fvm flutter` / `fvm dart` commands inside `app/`).
 - **Backend root (Phase 5+):** `backend/` (Python + FastAPI).
