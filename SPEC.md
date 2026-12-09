@@ -110,6 +110,7 @@ Small startup preferences live in JSON (fast read before first frame, safe fallb
 }
 ```
 - `localeCode`: `null` (follow OS locale), `"en"`, or `"ar"`.
+- `themeMode`: `"system"`, `"light"`, or `"dark"`.
 - `fontSizePt`: clamped to `18.0..32.0`.
 - `hasCompletedOnboarding`: `false` on first launch (shows one-time Welcome screen for Language, Theme/High-Contrast, and Font Size before entering `LibraryScreen`).
 
@@ -169,6 +170,9 @@ CREATE TABLE cloud_messages (
   created_at      TEXT NOT NULL,            -- ISO-8601 UTC wall-clock timestamp (UI display & diagnostics)
   UNIQUE (conversation_id, seq)
 );
+
+CREATE INDEX idx_bookmarks_item ON bookmarks(item_id, page_index);
+CREATE INDEX idx_conversations_item_updated ON cloud_conversations(item_id, updated_at DESC);
 ```
 
 ### PDF Import, Deletion & Resume Rules
@@ -195,7 +199,7 @@ CREATE TABLE cloud_messages (
 
 ## 6. Offline OCR Pipeline (PaddleOCR via ONNX Runtime)
 
-- **Engine & Models:** `flutter_onnxruntime` behind `OcrEngine`, running off the UI thread (background isolate/worker). Start with **lightweight mobile ONNX models** (~15–25 MB total) committed in `app/assets/models/` and bundled inside Windows `.zip` and Android `.apk` releases; validate accuracy in Human Gate 3 (`T-13`) and escalate to server ONNX models only if mobile accuracy is insufficient:
+- **Engine & Models:** `flutter_onnxruntime` behind `OcrEngine`, running off the UI thread (background isolate/worker). Start with **lightweight mobile ONNX models** (~15–25 MB total) committed in `app/assets/models/` and bundled inside Windows `.zip` and split Android `.apk` releases; validate accuracy in Human Gate 3 (`T-13`) and escalate to server ONNX models only if mobile accuracy is insufficient:
   - `det.onnx` — language-agnostic text-line detection
   - `rec_ar.onnx` + `dict_ar.txt` — Arabic recognition
   - `rec_en.onnx` + `dict_en.txt` — English recognition
@@ -227,13 +231,13 @@ CREATE TABLE cloud_messages (
 
 ### Backend Proxy (`backend/` — Single Central Python + FastAPI Server)
 One central hosted **FastAPI** proxy on **Google Cloud Run** (deployed manually via a documented `gcloud run deploy` command/script with `--min-instances=0` and `--max-instances=2` plus a GCP Billing Budget Alert so hosting stays safely inside the free tier and paid cloud activation stays under explicit developer control; FastAPI chosen over Django/Flask for lightweight async I/O and Pydantic validation — see [docs/DESIGN_RATIONALE.md §4](docs/DESIGN_RATIONALE.md#4-central-backend-oauth--cloud-ai-guardrails)) serves all Windows and Android clients that opt into Cloud AI; offline/signed-out users never contact it. Persistence sits behind a Python repository interface (**SQLite** for local dev/`pytest`; **Firestore** in production using atomic transactions for quotas and the `$5.00`/UTC day spend cap, keeping hosting and Google OAuth in one Google Cloud project). The upstream adapter remains provider-agnostic (`AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`; exact production model selected right before `T-25`) and returns **non-streaming single JSON responses** for clean screen-reader live regions and atomic spend accounting.
-- **Endpoints:**
+- **Endpoints (`Request → Response`):**
   - `GET /health` → `200 OK`
-  - `POST /v1/auth/google/exchange` → `{ idToken, refreshToken, expiresIn }` *(Windows initial sign-in)*
-  - `POST /v1/auth/google/refresh` → `{ idToken, expiresIn }` *(Windows silent ~1h token renewal)*
-  - `POST /v1/study/text` → `{ action: "summarize" | "explain" | "ask", uiLocale: "en" | "ar", pageText (<= 20,000 chars), question? (<= 1,000 chars), history?: List<{ role: "user" | "assistant", content: String }> (<= 4,000 chars total) }` *(non-streaming JSON response including `remainingDailyQuota`)*
-  - `POST /v1/study/figure` → `{ imageBase64 (decoded PNG/JPEG <= 2 MB, raw header magic-byte verified), detailMode: "concise" | "detailed", uiLocale: "en" | "ar", caption? (<= 500 chars), question? (<= 1,000 chars), history?: List<{ role: "user" | "assistant", content: String }> (<= 4,000 chars total) }` *(non-streaming JSON response including `remainingDailyQuota`)*
-  - `DELETE /v1/account` → deletes user profile & records `deletedAt` alongside a salted-hash 24h UTC quota counter until `00:00 UTC`: any pre-deletion token (`iat <= deletedAt`) returns `401`/`403`, while a brand-new sign-in (`iat > deletedAt`) may create a fresh account that still inherits the remaining 24h quota until `00:00 UTC` (blocking delete-and-recreate quota bypass).
+  - `POST /v1/auth/google/exchange` `{ code, codeVerifier, redirectUri }` → `{ idToken, refreshToken, expiresIn }` *(Windows initial sign-in)*
+  - `POST /v1/auth/google/refresh` `{ refreshToken }` → `{ idToken, expiresIn }` *(Windows silent ~1h token renewal)*
+  - `POST /v1/study/text` `{ action: "summarize" | "explain" | "ask", uiLocale: "en" | "ar", pageText (<= 20,000 chars), question? (<= 1,000 chars), history?: List<{ role: "user" | "assistant", content: String }> (<= 4,000 chars total) }` → `{ answer, remainingDailyQuota }` *(non-streaming JSON)*
+  - `POST /v1/study/figure` `{ imageBase64 (decoded PNG/JPEG <= 2 MB, raw header magic-byte verified), detailMode: "concise" | "detailed", uiLocale: "en" | "ar", caption? (<= 500 chars), question? (<= 1,000 chars), history?: List<{ role: "user" | "assistant", content: String }> (<= 4,000 chars total) }` → `{ answer, remainingDailyQuota }` *(non-streaming JSON)*
+  - `DELETE /v1/account` → `204 No Content` / `200 OK` *(deletes user profile & records `deletedAt` alongside a salted-hash 24h UTC quota counter until `00:00 UTC`: any pre-deletion token (`iat <= deletedAt`) returns `401`/`403`, while a brand-new sign-in (`iat > deletedAt`) may create a fresh account that still inherits the remaining 24h quota until `00:00 UTC`, blocking delete-and-recreate quota bypass)*
 - **Fail-Closed Zero-Billing Gate (`AI_PROVIDER_MODE` + `ALLOW_PAID_CLOUD_AI`):**
   - `AI_PROVIDER_MODE=mock`: deterministic in-process mock (CI/`pytest`, zero network, `$0.00`).
   - `AI_PROVIDER_MODE=local` *(default)*: loopback-only `AI_BASE_URL` (`127.0.0.1` / `localhost` / `[::1]`, e.g. Ollama / LM Studio); external URLs hard-rejected (`$0.00`).
