@@ -79,14 +79,14 @@ State management & routing use Flutter built-ins only (`ChangeNotifier` / `Value
 ### Zero Pre-Production Cloud Billing
 - `backend/` must fail closed by default: `AI_PROVIDER_MODE=local` and `ALLOW_PAID_CLOUD_AI=false`.
 - `mock` mode makes zero network calls; `local` mode permits **loopback-only** `AI_BASE_URL` (`127.0.0.1` / `localhost` / `[::1]`) and hard-rejects external URLs.
-- Paid `cloud` mode activates **only** when the developer explicitly configures `AI_PROVIDER_MODE=cloud`, `ALLOW_PAID_CLOUD_AI=true`, HTTPS `AI_BASE_URL`, non-empty `AI_API_KEY`, and `DAILY_SPEND_CAP_USD` (default `5.00`) in production (`T-25`).
+- Paid `cloud` mode activates **only** when the developer explicitly configures `AI_PROVIDER_MODE=cloud`, `ALLOW_PAID_CLOUD_AI=true`, HTTPS `AI_BASE_URL`, non-empty `AI_MODEL` and `AI_API_KEY`, and `DAILY_SPEND_CAP_USD` (default `5.00`) in production (`T-25`).
 - All pre-production tests (including the `$5.00` spend cutoff test) must run at **`$0.00` real cost** using `mock`/`local` providers and simulated token rates.
 
 ### Security & Privacy
 - **Zero secrets in client binaries (`AC-23`):** Never embed AI provider API keys or `GOOGLE_DESKTOP_CLIENT_SECRET` in Windows or Android builds. Route Windows OAuth code exchange and refresh through `backend/` (`/v1/auth/google/exchange`, `/v1/auth/google/refresh`).
 - **HTTPS enforcement:** Client receives `API_BASE_URL` and non-secret OAuth client IDs via compile-time `--dart-define`. Unset/empty `API_BASE_URL` disables cloud features cleanly; release builds assert `https://` whenever non-empty.
 - **Zero-content backend logging:** Backend may log **only** `timestamp`, `accountHash`, `action`, `status`, `tokenCount`, `estimatedCostUsd`, `latencyMs`. Never log document text, questions, captions, image bytes, or answers.
-- **Local privacy:** Keep `android:allowBackup="false"` in `app/android/app/src/main/AndroidManifest.xml` so local PDFs and SQLite databases are never uploaded to Google Drive.
+- **Local privacy:** Keep `android:allowBackup="false"` in `app/android/app/src/main/AndroidManifest.xml` so local PDFs and SQLite databases are never uploaded to Google Drive. For encrypted PDFs, persist `ocr_pages` to SQLite or backfill `library_items.page_count` **only** when `"Remember password"` is enabled (disclosed on the checkbox), and clear password, `page_count` (`NULL`), and cached `ocr_pages` on `"Forget saved password"`.
 - **Auth & backend hardening:** Verify Google ID tokens against `GOOGLE_ALLOWED_AUDIENCES = [DESKTOP_CLIENT_ID, WEB_CLIENT_ID]`; enforce strict loopback regex (`^http://127\.0\.0\.1:\d{1,5}(/.*)?$`) + IP rate limiting on unauthenticated `/v1/auth/google/*`; link users by `googleSub`.
 
 ### Storage & Native Resources
@@ -123,7 +123,7 @@ dalil-lite/
 │   │   ├── engine/                # PdfEngine, pdfrx impl, paragraph/BiDi, OcrEngine (PaddleOCR)
 │   │   ├── storage/               # SettingsStore, SQLite DB & Stores, PDF importer
 │   │   ├── cloud/                 # AuthClient, secure storage, HTTPS CloudClient
-│   │   └── ui/                    # Library, Reader, Settings, Bookmarks, OCR, Cloud, Figure
+│   │   └── ui/                    # Welcome, Library, Reader, Search, Settings, Bookmarks, OCR, Cloud, Figure
 │   ├── assets/
 │   │   ├── fonts/                 # Noto Sans Arabic (committed in T-02)
 │   │   └── models/                # PaddleOCR ONNX models (Phase 4)
@@ -132,5 +132,5 @@ dalil-lite/
 │   └── test/
 │       └── fixtures/              # Committed synthetic test PDFs + expected-text .txt
 ├── backend/                       # Python/FastAPI HTTPS Cloud AI Proxy (Phase 5+)
-└── .github/workflows/             # CI & deploy pipelines
+└── .github/workflows/             # CI & release pipelines
 ```
