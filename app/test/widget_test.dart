@@ -1,4 +1,5 @@
 import 'package:dalil_lite/main.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,6 +27,36 @@ void main() {
       expect(find.byKey(const Key('readonly_en_field')), findsOneWidget);
       expect(find.byKey(const Key('readonly_ar_field')), findsOneWidget);
       expect(find.byKey(const Key('editable_test_field')), findsOneWidget);
+      expect(find.byKey(const Key('tagged_ar_field')), findsOneWidget);
+      expect(find.byKey(const Key('tagged_en_field')), findsOneWidget);
+      expect(find.byKey(const Key('tagged_mixed_field')), findsOneWidget);
+      expect(find.byKey(const Key('tagged_mixed_rich_text')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    '1E mixed read-only TextField emits ar and en LocaleStringAttributes',
+    (WidgetTester tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          DalilLiteApp(openPdfPageCount: ({String? filePath}) async => 1),
+        );
+
+        final mixedEditable = find.descendant(
+          of: find.byKey(const Key('tagged_mixed_field')),
+          matching: find.byType(EditableText),
+        );
+        final node = tester.getSemantics(mixedEditable);
+        final locales = node.attributedValue.attributes
+            .whereType<LocaleStringAttribute>()
+            .map((attr) => attr.locale.languageCode)
+            .toSet();
+
+        expect(locales, containsAll(<String>['ar', 'en']));
+      } finally {
+        semanticsHandle.dispose();
+      }
     },
   );
 

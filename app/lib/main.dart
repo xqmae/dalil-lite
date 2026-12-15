@@ -14,6 +14,8 @@ const _sampleEnglishParagraph =
     'English paragraph: Dalil Lite reads digital and scanned study documents offline.';
 const _sampleArabicParagraph =
     'فِقْرَةٌ عَرَبِيَّةٌ: يَقْرَأُ دَلِيلُ القِرَاءَةِ النُّصُوصَ بِالتَّشْكِيلِ الكَامِلِ دُونَ قَصٍّ.';
+const _sampleMixedParagraph =
+    'يَسْتَخْدِمُ بَرْنَامَجُ Dalil Lite الإِصْدَارَ 1.0 لِقِرَاءَةِ مَلَفَّاتِ PDF بِدُونِ إِنْتَرْنِت.';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -94,6 +96,12 @@ class _Gate1AccessibilityHarnessState
   final TextEditingController _readOnlyArController = TextEditingController(
     text: _sampleArabicParagraph,
   );
+  final _LocaleTaggedTextController _taggedArController =
+      _LocaleTaggedTextController(text: _sampleArabicParagraph);
+  final _LocaleTaggedTextController _taggedEnController =
+      _LocaleTaggedTextController(text: _sampleEnglishParagraph);
+  final _LocaleTaggedTextController _taggedMixedController =
+      _LocaleTaggedTextController(text: _sampleMixedParagraph);
   final TextEditingController _editableController = TextEditingController();
   final TextEditingController _pdfPathController = TextEditingController();
   final FocusNode _dialogTriggerFocus = FocusNode(
@@ -121,6 +129,9 @@ class _Gate1AccessibilityHarnessState
   void dispose() {
     _readOnlyEnController.dispose();
     _readOnlyArController.dispose();
+    _taggedArController.dispose();
+    _taggedEnController.dispose();
+    _taggedMixedController.dispose();
     _editableController.dispose();
     _pdfPathController.dispose();
     _dialogTriggerFocus.dispose();
@@ -296,6 +307,69 @@ class _Gate1AccessibilityHarnessState
               decoration: const InputDecoration(
                 labelText: 'Editable test input (type English or Arabic)',
                 border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            const _SectionHeader(
+              '1E. Language-tagged read-only TextField (Locale ar/en)',
+            ),
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: TextField(
+                key: const Key('tagged_ar_field'),
+                controller: _taggedArController,
+                readOnly: true,
+                maxLines: null,
+                style: _paragraphStyle,
+                decoration: const InputDecoration(
+                  labelText: 'Candidate 1E Arabic tagged Locale(ar)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: TextField(
+                key: const Key('tagged_en_field'),
+                controller: _taggedEnController,
+                readOnly: true,
+                maxLines: null,
+                style: _paragraphStyle,
+                decoration: const InputDecoration(
+                  labelText: 'Candidate 1E English tagged Locale(en)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: TextField(
+                key: const Key('tagged_mixed_field'),
+                controller: _taggedMixedController,
+                readOnly: true,
+                maxLines: null,
+                style: _paragraphStyle,
+                decoration: const InputDecoration(
+                  labelText: 'Candidate 1E Mixed Arabic+English per-run Locale',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              container: true,
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Text.rich(
+                  key: const Key('tagged_mixed_rich_text'),
+                  _buildLocaleTaggedSpan(
+                    _sampleMixedParagraph,
+                    _paragraphStyle,
+                  ),
+                ),
               ),
             ),
             const Divider(height: 40),
@@ -505,5 +579,65 @@ class _FocusableTextCandidateState extends State<_FocusableTextCandidate> {
         ),
       ),
     );
+  }
+}
+
+final RegExp _arabicRunPattern = RegExp(
+  r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+',
+);
+final RegExp _latinRunPattern = RegExp(r'[A-Za-z]+');
+
+/// Tags Arabic runs with `Locale('ar')` and Latin runs with `Locale('en')`
+/// so `RenderEditable` / `Text.rich` emit `LocaleStringAttribute` spans.
+TextSpan _buildLocaleTaggedSpan(String text, TextStyle? style) {
+  if (text.isEmpty) {
+    return TextSpan(style: style, text: text);
+  }
+
+  final children = <TextSpan>[];
+  var cursor = 0;
+  Locale? currentLocale;
+  var runStart = 0;
+
+  void flush(int end) {
+    if (end <= runStart) return;
+    children.add(
+      TextSpan(text: text.substring(runStart, end), locale: currentLocale),
+    );
+    runStart = end;
+  }
+
+  while (cursor < text.length) {
+    final char = text[cursor];
+    Locale? detected;
+    if (_arabicRunPattern.hasMatch(char)) {
+      detected = const Locale('ar');
+    } else if (_latinRunPattern.hasMatch(char)) {
+      detected = const Locale('en');
+    }
+
+    if (detected != null && detected != currentLocale) {
+      if (currentLocale != null) {
+        flush(cursor);
+      }
+      currentLocale = detected;
+    }
+    cursor += 1;
+  }
+  flush(text.length);
+
+  return TextSpan(style: style, children: children);
+}
+
+class _LocaleTaggedTextController extends TextEditingController {
+  _LocaleTaggedTextController({super.text});
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    return _buildLocaleTaggedSpan(text, style);
   }
 }
