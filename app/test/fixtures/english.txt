@@ -1,0 +1,19 @@
+Dalil Lite English Accessibility Sample
+
+Dalil Lite extracts readable paragraphs in logical order so screen readers like NVDA and TalkBack navigate study documents without losing focus.
+
+Careful hyphen-handling keeps examples intact when words wrap across lines.
+
+2026 — (1)
+
+--- PAGE 2 ---
+
+Two-Column Layout Check
+
+Left column paragraph one introduces the offline reading pipeline.
+
+Left column paragraph two verifies vertical gap detection.
+
+Right column paragraph one must never merge into the left column.
+
+Right column paragraph two confirms negative vertical delta splitting.

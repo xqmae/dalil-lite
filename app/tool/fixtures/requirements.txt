@@ -1,0 +1,4 @@
+playwright>=1.49,<2
+pikepdf>=9.0,<10
+img2pdf>=0.5,<1
+Pillow>=10.0,<12
