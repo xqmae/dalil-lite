@@ -1,0 +1,87 @@
+#!/usr/bin/env sh
+# Dalil Lite pre-commit hook: fast (<2s) staged-file guardrails.
+# Installed via: git config core.hooksPath .githooks
+
+set -eu
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACM)"
+if [ -z "$staged_files" ]; then
+  exit 0
+fi
+
+run_dart() {
+  if command -v fvm >/dev/null 2>&1; then
+    fvm dart "$@"
+  else
+    dart "$@"
+  fi
+}
+
+run_flutter() {
+  if command -v fvm >/dev/null 2>&1; then
+    fvm flutter "$@"
+  else
+    flutter "$@"
+  fi
+}
+
+failed=0
+
+# 1. Block forbidden Flutter platform directories (Windows & Android only)
+forbidden_platforms="$(printf '%s\n' "$staged_files" | grep -E '^(app/)?(ios|linux|macos|web)/' || true)"
+if [ -n "$forbidden_platforms" ]; then
+  printf 'ERROR: Forbidden platform files staged (only Windows & Android are supported):\n%s\n' "$forbidden_platforms" >&2
+  failed=1
+fi
+
+# 2. Block real .env files (allow *.env.example) and Android signing keystores
+forbidden_secrets="$(printf '%s\n' "$staged_files" | grep -E '(^|/)(\.env(\.[^/]+)?|[^/]+\.(jks|keystore))$' | grep -Ev '(^|/)\.env\.example$' || true)"
+if [ -n "$forbidden_secrets" ]; then
+  printf 'ERROR: Secret or keystore files must never be committed:\n%s\n' "$forbidden_secrets" >&2
+  failed=1
+fi
+
+# 3. Scan staged added lines for common leaked secret patterns (exclude this hook)
+secret_hits="$(git diff --cached -U0 -- . ':(exclude).githooks/pre-commit' | grep -E '^\+' | grep -Ev '^\+\+\+' | grep -En '(GOCSPX[-][0-9A-Za-z_-]{10,}|AIza[0-9A-Za-z_-]{35}|sk[-][A-Za-z0-9]{20,}|BEGIN (RSA |EC )?PRIVATE KEY)' || true)"
+if [ -n "$secret_hits" ]; then
+  printf 'ERROR: Potential hardcoded secret detected in staged diff:\n%s\n' "$secret_hits" >&2
+  failed=1
+fi
+
+if [ "$failed" -ne 0 ]; then
+  printf 'Commit blocked by .githooks/pre-commit.\n' >&2
+  exit 1
+fi
+
+# 4. If app/pubspec.yaml is staged, verify app/pubspec.lock stays in sync
+if printf '%s\n' "$staged_files" | grep -Fxq 'app/pubspec.yaml'; then
+  printf 'pre-commit: app/pubspec.yaml changed — verifying lockfile...\n'
+  if ! (cd "$repo_root/app" && run_flutter pub get --enforce-lockfile >/dev/null); then
+    printf 'ERROR: app/pubspec.lock is out of sync with app/pubspec.yaml.\n' >&2
+    printf 'Run: cd app && fvm flutter pub get  (then stage app/pubspec.lock)\n' >&2
+    exit 1
+  fi
+fi
+
+# 5. Format-check staged Dart files inside app/
+staged_dart="$(printf '%s\n' "$staged_files" | grep -E '^app/.*\.dart$' || true)"
+if [ -n "$staged_dart" ]; then
+  printf 'pre-commit: checking Dart formatting on staged files...\n'
+  set --
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    rel="${path#app/}"
+    set -- "$@" "$rel"
+  done <<EOF
+$staged_dart
+EOF
+  if ! (cd "$repo_root/app" && run_dart format --output=none --set-exit-if-changed "$@"); then
+    printf 'ERROR: Staged Dart files need formatting. Run: cd app && fvm dart format .\n' >&2
+    exit 1
+  fi
+fi
+
+exit 0

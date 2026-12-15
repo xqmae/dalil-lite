@@ -1,0 +1,69 @@
+#!/usr/bin/env sh
+# Dalil Lite pre-push hook: path-aware verification matching CI's verify job.
+# Installed via: git config core.hooksPath .githooks
+
+set -eu
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+ZERO_SHA="0000000000000000000000000000000000000000"
+
+run_dart() {
+  if command -v fvm >/dev/null 2>&1; then
+    fvm dart "$@"
+  else
+    dart "$@"
+  fi
+}
+
+run_flutter() {
+  if command -v fvm >/dev/null 2>&1; then
+    fvm flutter "$@"
+  else
+    flutter "$@"
+  fi
+}
+
+changed_files=""
+
+while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
+  remote_sha="$(printf '%s' "${remote_sha:-}" | tr -d '\r')"
+  local_sha="$(printf '%s' "${local_sha:-}" | tr -d '\r')"
+  [ -n "$local_sha" ] || continue
+  # Skip branch deletions
+  if [ "$local_sha" = "$ZERO_SHA" ]; then
+    continue
+  fi
+
+  if [ "${remote_sha:-$ZERO_SHA}" = "$ZERO_SHA" ]; then
+    if git rev-parse --verify origin/main >/dev/null 2>&1; then
+      base="$(git merge-base origin/main "$local_sha")"
+      diff_out="$(git diff --name-only "$base..$local_sha")"
+    else
+      diff_out="$(git diff-tree --no-commit-id --name-only -r "$local_sha")"
+    fi
+  else
+    diff_out="$(git diff --name-only "$remote_sha..$local_sha")"
+  fi
+
+  if [ -n "$diff_out" ]; then
+    changed_files="$(printf '%s\n%s\n' "$changed_files" "$diff_out")"
+  fi
+done
+
+if ! printf '%s\n' "$changed_files" | grep -Eq '^app/'; then
+  printf 'pre-push: no app/ changes detected; skipping Flutter checks.\n'
+  exit 0
+fi
+
+printf 'pre-push: app/ changed — running Flutter verification suite...\n'
+(
+  cd "$repo_root/app"
+  run_flutter pub get --enforce-lockfile
+  run_dart format --output=none --set-exit-if-changed .
+  run_flutter analyze --fatal-infos
+  run_flutter test
+)
+
+exit 0

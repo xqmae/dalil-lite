@@ -1,0 +1,4 @@
+tags:
+  native:
+    # Tests requiring native FFI binaries (PDFium via pdfrx, ONNX Runtime).
+    # Excluded on ubuntu-latest CI; run on windows-latest CI and local Windows.
