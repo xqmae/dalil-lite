@@ -148,7 +148,7 @@ Returned by `DocumentLibrary` when opening an unlocked `LibraryDocument`. Owns e
 - **Internal `PdfBackend` seam (`pdfrx: ^3.2.0`):**
   - Initialize via `pdfrxFlutterInitialize()` in `main()`.
   - `open(path, {password})` supplies `password` **at most once** to `pdfrx`'s retrying `passwordProvider` (then `null`), cleanly separating `passwordRequired`, `wrongPassword`, `invalidFile` (`pageCount < 1`), and `unknown`.
-  - Exposes `pageCount`, structured text (`page.loadStructuredText(ensureLoaded: true)` → `List<TextLine>` with `Rect` bounds), lightweight text (`page.loadText()` for search), capped bitmap rendering (`150–200 DPI` / `<= 2048px` with explicit native disposal, Phase 4), and `close()`.
+  - Exposes `pageCount`, structured visual lines (built from `page.loadText()` `PdfPageRawText` + `charRects` per [ADR 0003](docs/adr/0003-gate2-arabic-extraction.md) so Arabic *tashkil* is never shattered by `loadStructuredText()`'s angle splitter → `List<TextLine>` with top-down `Rect` bounds), lightweight plain text (`page.loadText()` for search), capped bitmap rendering (`150–200 DPI` / `<= 2048px` with explicit native disposal, Phase 4), and `close()`.
 
 ---
 
