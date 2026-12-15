@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.dalil" "\0"
-            VALUE "FileDescription", "dalil_lite" "\0"
+            VALUE "CompanyName", "Dalil" "\0"
+            VALUE "FileDescription", "Dalil Lite" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "dalil_lite" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.dalil. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Dalil. All rights reserved." "\0"
             VALUE "OriginalFilename", "dalil_lite.exe" "\0"
-            VALUE "ProductName", "dalil_lite" "\0"
+            VALUE "ProductName", "Dalil Lite" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
