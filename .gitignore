@@ -29,3 +29,7 @@ migrate_working_dir/
 # Local coding-agent skills
 .agents/
 skills-lock.json
+
+# Local Python fixture-generator virtualenvs
+.venv/
+__pycache__/

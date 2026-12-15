@@ -1,0 +1,5 @@
+Encrypted Dalil Lite Fixture
+
+هَذَا المَلَفُّ مَحْمِيٌّ بِكَلِمَةِ مُرُورٍ لِاخْتِبَارِ الوَضْعِ المُؤَقَّتِ وَالدَّائِمِ.
+
+Remember password OFF must write zero derived bytes to disk.

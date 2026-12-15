@@ -1,0 +1,7 @@
+نَصٌّ مُخْتَلِطٌ عَرَبِيٌّ وَإِنْجِلِيزِيٌّ
+
+يَسْتَخْدِمُ بَرْنَامَجُ Dalil Lite الإِصْدَارَ 1.0 لِقِرَاءَةِ مَلَفَّاتِ PDF بِدُونِ إِنْتَرْنِت.
+
+Each paragraph keeps its own reading direction even when the app language changes. The Arabic term تَشْكِيل refers to vowel diacritics.
+
+2026-12-15 / (42)
