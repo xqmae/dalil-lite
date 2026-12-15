@@ -104,8 +104,32 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Build Android APK (Debug/Release verification)
-        run: flutter build apk --debug
+      - name: Build Android release APK (debug-key signed for M1)
+        run: flutter build apk --release
+
+      - name: Verify release APK has no INTERNET permission (AC-19)
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          AAPT2="$(find "$SDK_DIR/build-tools" -name aapt2 -type f | sort -V | tail -n 1)"
+          if [ -z "$AAPT2" ]; then
+            echo "ERROR: aapt2 not found under $SDK_DIR/build-tools"
+            exit 1
+          fi
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          PERMS="$("$AAPT2" dump permissions "$APK")"
+          echo "$PERMS"
+          if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
+            echo "ERROR: android.permission.INTERNET found in release APK!"
+            exit 1
+          fi
+
+      - name: Upload Android release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dalil-lite-android-release-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
 
   # Job 3: Windows Build Check (runs if verify passes)
   build-windows:
@@ -129,3 +153,10 @@ jobs:
 
       - name: Build Windows executable
         run: flutter build windows --release
+
+      - name: Upload Windows release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dalil-lite-windows-release
+          path: app/build/windows/x64/runner/Release/
+          if-no-files-found: error

@@ -123,6 +123,8 @@ class DocumentSession {
   LibraryDocument get document => _document;
   int get pageCount => _pdfHandle.pageCount;
   PersistenceMode get persistenceMode => _persistenceMode;
+  bool get canForgetSavedPassword =>
+      isEncrypted && _persistenceMode == PersistenceMode.persistent;
   int get currentPageIndex => _currentPageIndex;
   bool get isClosed => _isClosed;
 

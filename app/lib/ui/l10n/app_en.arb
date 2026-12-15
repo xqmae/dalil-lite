@@ -1,0 +1,318 @@
+{
+  "@@locale": "en",
+  "appTitle": "Dalil Lite",
+  "commonBack": "Back",
+  "commonNext": "Next",
+  "commonSkip": "Skip",
+  "commonCancel": "Cancel",
+  "commonSave": "Save",
+  "commonDelete": "Delete",
+  "commonRename": "Rename",
+  "commonClose": "Close",
+  "commonOpen": "Open",
+  "commonFinish": "Get started",
+  "commonClear": "Clear",
+
+  "onboardingStepProgress": "Step {step} of {total}",
+  "@onboardingStepProgress": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "onboardingWelcomeTitle": "Welcome to Dalil Lite",
+  "onboardingWelcomeSubtitle": "Accessible offline PDF reader for Arabic and English documents.",
+  "onboardingLanguageTitle": "Language",
+  "onboardingLanguageSubtitle": "Choose the interface language. Document paragraphs always keep their own direction.",
+  "onboardingThemeTitle": "Theme & High-Contrast",
+  "onboardingThemeSubtitle": "Choose a theme and optional high contrast for comfortable reading.",
+  "onboardingFontTitle": "Reader Font Size",
+  "onboardingFontSubtitle": "Set the text size for PDF pages. Controls scale independently.",
+  "onboardingPreviewLabel": "Live reading preview",
+  "onboardingPreviewEnglish": "Dalil Lite reads English and Arabic documents offline.",
+  "onboardingPreviewArabic": "يَقْرَأُ دَلِيلٌ الْمُسْتَنَدَاتِ الْعَرَبِيَّةَ بِالتَّشْكِيلِ دُونَ اتِّصَالٍ.",
+
+  "settingsTitle": "Settings",
+  "settingsLanguageSection": "Language",
+  "settingsLanguageSystem": "Follow system language",
+  "settingsLanguageEnglish": "English",
+  "settingsLanguageArabic": "العربية (Arabic)",
+  "settingsThemeSection": "Theme",
+  "settingsThemeSystem": "System",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsHighContrast": "High contrast",
+  "settingsHighContrastDescription": "Increase foreground, border, and focus contrast.",
+  "settingsFontSizeSection": "Reader font size",
+  "settingsFontSizeValue": "{points} pt",
+  "@settingsFontSizeValue": {
+    "placeholders": {
+      "points": { "type": "int" }
+    }
+  },
+  "settingsOcrSection": "Offline OCR",
+  "settingsAutoOcrEmptyPages": "Auto-OCR empty pages",
+  "settingsAutoOcrDescription": "Automatically run offline OCR when opening a page with no embedded text (coming in Milestone M2).",
+  "settingsVoiceSelectionNote": "Screen reader note: NVDA and TalkBack do not switch voices automatically between Arabic and English. Select an Arabic-capable voice when reading Arabic documents.",
+
+  "libraryTitle": "Library",
+  "libraryImportButton": "Import PDF",
+  "libraryEmptyTitle": "Your library is empty",
+  "libraryEmptyBody": "Import one or more PDF files from your device to start reading offline.",
+  "librarySearchLabel": "Search library",
+  "librarySearchNoMatches": "No documents match your search.",
+  "libraryPageCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@libraryPageCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "libraryPageCountUnknown": "Page count unknown",
+  "libraryAddedOn": "Added {date}",
+  "@libraryAddedOn": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "libraryDocumentActions": "Actions for {title}",
+  "@libraryDocumentActions": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "libraryAlreadyInLibrary": "Already in library: {title}",
+  "@libraryAlreadyInLibrary": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "libraryImportSingleSuccess": "Imported {title}",
+  "@libraryImportSingleSuccess": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "libraryImportBatchSummary": "Import complete: {imported} imported, {duplicates} already in library, {failed} failed.",
+  "@libraryImportBatchSummary": {
+    "placeholders": {
+      "imported": { "type": "int" },
+      "duplicates": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "libraryImportFailedFileTooLarge": "Could not import {fileName}: file exceeds the 200 MB limit.",
+  "@libraryImportFailedFileTooLarge": {
+    "placeholders": {
+      "fileName": { "type": "String" }
+    }
+  },
+  "libraryImportFailedInvalidPdf": "Could not import {fileName}: file is corrupt or has no readable pages.",
+  "@libraryImportFailedInvalidPdf": {
+    "placeholders": {
+      "fileName": { "type": "String" }
+    }
+  },
+  "libraryImportFailedGeneric": "Could not import {fileName}.",
+  "@libraryImportFailedGeneric": {
+    "placeholders": {
+      "fileName": { "type": "String" }
+    }
+  },
+  "libraryRenameDialogTitle": "Rename document",
+  "libraryRenameFieldLabel": "Document title",
+  "libraryRenameBlankError": "Title cannot be blank.",
+  "libraryRenamedAnnouncement": "Renamed to {title}",
+  "@libraryRenamedAnnouncement": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "libraryDeleteDialogTitle": "Delete document",
+  "libraryDeleteDialogBody": "Delete \"{title}\"? This removes the local PDF copy, reading position, bookmarks, cached OCR text, and any saved password.",
+  "@libraryDeleteDialogBody": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "libraryDeletedAnnouncement": "Deleted {title}",
+  "@libraryDeletedAnnouncement": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+
+  "missingDocumentTitle": "Document file missing",
+  "missingDocumentBody": "The local PDF copy for \"{title}\" could not be found on this device.",
+  "@missingDocumentBody": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "missingDocumentRemoveButton": "Remove from library",
+  "missingDocumentBackButton": "Back to library",
+
+  "passwordDialogTitle": "Password required",
+  "passwordDialogBody": "Enter the password to open \"{title}\".",
+  "@passwordDialogBody": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "passwordFieldLabel": "PDF password",
+  "passwordRememberCheckbox": "Remember password",
+  "passwordRememberDisclosure": "When checked, the password is saved securely on this device and enables saving page count, reading position, bookmarks, and cached OCR locally. When unchecked, everything stays in memory only until you close this document.",
+  "passwordWrongError": "Incorrect password. Please try again.",
+  "passwordBlankError": "Enter a password.",
+  "passwordOpenButton": "Unlock",
+
+  "forgetPasswordMenuLabel": "Forget saved password",
+  "forgetPasswordDialogTitle": "Forget saved password",
+  "forgetPasswordDialogBody": "Remove the saved password and immediately erase persisted page count, reading position, bookmarks, and OCR cache for \"{title}\"? Your current open reading session will remain in memory until you close it.",
+  "@forgetPasswordDialogBody": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "forgetPasswordConfirmButton": "Forget password",
+  "forgetPasswordAnnouncement": "Saved password and local data erased. Session is now in memory only.",
+
+  "readerBackToLibrary": "Back to library",
+  "readerPreviousPage": "Previous page",
+  "readerNextPage": "Next page",
+  "readerGoToPage": "Go to page",
+  "readerPageIndicator": "Page {current} of {total}",
+  "@readerPageIndicator": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "readerPageChangedAnnouncement": "Page {current} of {total}",
+  "@readerPageChangedAnnouncement": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "readerFirstPageReached": "Page 1 of {total}. First page.",
+  "@readerFirstPageReached": {
+    "placeholders": {
+      "total": { "type": "int" }
+    }
+  },
+  "readerLastPageReached": "Page {total} of {total}. Last page.",
+  "@readerLastPageReached": {
+    "placeholders": {
+      "total": { "type": "int" }
+    }
+  },
+  "readerMoreOptions": "More options",
+  "readerCopyPageText": "Copy page text",
+  "readerCopiedToClipboard": "Copied to clipboard",
+  "readerEmptyPageMessage": "This page has no text.",
+  "readerOcrFailedMessage": "No readable text was found on this page.",
+  "readerLoadingPage": "Loading page...",
+  "readerParagraphLabel": "Paragraph {index}",
+  "@readerParagraphLabel": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+
+  "goToPageDialogTitle": "Go to page",
+  "goToPageFieldLabel": "Page number (1 to {total})",
+  "@goToPageFieldLabel": {
+    "placeholders": {
+      "total": { "type": "int" }
+    }
+  },
+  "goToPageInvalidError": "Enter a whole number between 1 and {total}.",
+  "@goToPageInvalidError": {
+    "placeholders": {
+      "total": { "type": "int" }
+    }
+  },
+  "goToPageSubmitButton": "Go",
+
+  "bookmarksTitle": "Bookmarks",
+  "bookmarksOpenButton": "Bookmarks",
+  "bookmarksAddButton": "Add bookmark for page {page}",
+  "@bookmarksAddButton": {
+    "placeholders": {
+      "page": { "type": "int" }
+    }
+  },
+  "bookmarksLabelField": "Bookmark label (optional)",
+  "bookmarksDefaultLabel": "Page {page}",
+  "@bookmarksDefaultLabel": {
+    "placeholders": {
+      "page": { "type": "int" }
+    }
+  },
+  "bookmarksEmpty": "No bookmarks yet.",
+  "bookmarksAddedAnnouncement": "Bookmark added: {label}",
+  "@bookmarksAddedAnnouncement": {
+    "placeholders": {
+      "label": { "type": "String" }
+    }
+  },
+  "bookmarksRenameDialogTitle": "Rename bookmark",
+  "bookmarksRenameFieldLabel": "Bookmark label",
+  "bookmarksRenameBlankError": "Bookmark label cannot be blank.",
+  "bookmarksRenamedAnnouncement": "Bookmark renamed to {label}",
+  "@bookmarksRenamedAnnouncement": {
+    "placeholders": {
+      "label": { "type": "String" }
+    }
+  },
+  "bookmarksDeletedAnnouncement": "Bookmark deleted",
+  "bookmarksJumpTo": "Jump to {label}, page {page}",
+  "@bookmarksJumpTo": {
+    "placeholders": {
+      "label": { "type": "String" },
+      "page": { "type": "int" }
+    }
+  },
+
+  "findOnPageButton": "Find on current page",
+  "findOnPageFieldLabel": "Find on current page",
+  "findPreviousMatch": "Previous match",
+  "findNextMatch": "Next match",
+  "findMatchCounter": "Match {current} of {total}",
+  "@findMatchCounter": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "findNoMatches": "No matches on this page",
+
+  "searchDocumentTitle": "Search whole document",
+  "searchDocumentButton": "Search whole document",
+  "searchDocumentFieldLabel": "Search text",
+  "searchDocumentStartButton": "Search",
+  "searchDocumentCancelButton": "Cancel search",
+  "searchDocumentStartedAnnouncement": "Searching document...",
+  "searchDocumentCancelledAnnouncement": "Search cancelled.",
+  "searchDocumentSummary": "{count, plural, =0{No matches found} =1{1 match found} other{{count} matches found}}.",
+  "@searchDocumentSummary": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "searchDocumentSummaryWithSkipped": "{count, plural, =0{No matches found} =1{1 match found} other{{count} matches found}}. {skipped, plural, =1{1 scanned page skipped} other{{skipped} scanned pages skipped}}.",
+  "@searchDocumentSummaryWithSkipped": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "skipped": { "type": "int" }
+    }
+  },
+  "searchDocumentResultItem": "Page {page}, paragraph {paragraph}: {snippet}",
+  "@searchDocumentResultItem": {
+    "placeholders": {
+      "page": { "type": "int" },
+      "paragraph": { "type": "int" },
+      "snippet": { "type": "String" }
+    }
+  }
+}

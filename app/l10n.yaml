@@ -1,0 +1,8 @@
+arb-dir: lib/ui/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+output-dir: lib/ui/l10n/generated
+format: true
+header: "// ignore_for_file: deprecated_member_use"
+untranslated-messages-file: build/l10n_untranslated.txt
