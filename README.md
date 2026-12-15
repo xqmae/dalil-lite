@@ -9,7 +9,7 @@ Accessible, strictly offline PDF reader for blind and low-vision readers working
 - [GLOSSARY.md](GLOSSARY.md) — Canonical domain vocabulary
 - [SPEC.md](SPEC.md) — Product specification (what Dalil Lite does and why)
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Technical architecture (`DocumentLibrary`, `DocumentSession`, `DocumentText`, platform configs, OCR outline, CI)
-- [TASKS.md](TASKS.md) — Sequential execution checklist (`T-01`–`T-17`) and acceptance criteria (`AC-01`–`AC-15`)
+- [TASKS.md](TASKS.md) — Sequential execution checklist (`T-01`–`T-17`), acceptance criteria (`AC-01`–`AC-20`), and risk register
 - [docs/adr/](docs/adr/) — Architecture Decision Records & Human Gate verdicts
 - [AGENTS.md](AGENTS.md) — Coding-agent workflow, verification commands & package allowlist
 - `app/` — Flutter client (`library/`, `session/`, `text/`, `ui/`)

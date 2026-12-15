@@ -7,7 +7,7 @@ Read the matching document before editing that area (one home per fact):
 - **Domain vocabulary** → [GLOSSARY.md](GLOSSARY.md)
 - **Product behavior, accessibility & offline privacy rules, non-goals** → [SPEC.md](SPEC.md)
 - **Deep module structure, platform configs, SQLite schema, OCR outline & CI** → [ARCHITECTURE.md](ARCHITECTURE.md)
-- **Task sequence (`T-01`–`T-17`), Human Gates & acceptance checks (`AC-01`–`AC-15`)** → [TASKS.md](TASKS.md)
+- **Task sequence (`T-01`–`T-17`), Human Gates, acceptance checks (`AC-01`–`AC-20`) & risk register** → [TASKS.md](TASKS.md)
 - **Architectural decisions & Human Gate verdicts** → [docs/adr/](docs/adr/)
 
 ## 2. Workspace & Verification Gate
@@ -35,11 +35,11 @@ fvm flutter test
 
 ## 4. Phase Package Allowlist (`app/pubspec.yaml`)
 
-Add each package only in the phase it is needed; ask the user before introducing any other dependency.
+Add each package only in the phase it is needed; ask the user before introducing any other dependency (including a Windows TTS package if Human Gate 1 requires the paragraph TTS fallback).
 
 | Phase | Packages |
 | :--- | :--- |
 | **Baseline** | `material_ui` (runtime), `flutter_lints` (dev) |
-| **Phase 1–2** | `pdfrx` (`^3.2.0`), `crypto`, `path`, `path_provider`, `sqflite_common_ffi`, `sqlite3_flutter_libs`, `flutter_secure_storage` |
+| **Phase 1–2** | `pdfrx` (`^3.2.0`), `crypto`, `path`, `path_provider`, `sqflite_common_ffi` (`^2.4.0`; bundles SQLite via `sqlite3` 3.x build hooks — never add the end-of-life `sqlite3_flutter_libs`), `flutter_secure_storage`, `unorm_dart` (NFKC for `text/`) |
 | **Phase 3** | `flutter_localizations` (SDK), `intl`, `file_picker` |
 | **Phase 4** | `flutter_onnxruntime`, `image` |

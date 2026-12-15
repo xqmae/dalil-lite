@@ -1,5 +1,10 @@
 name: Flutter CI
 
+# NOTE: paths-ignore skips CI for docs-only changes. If branch protection ever
+# requires these checks, docs-only PRs will wait forever; revisit then.
+# T-01 adds the dart_test.yaml `native` tag split and a windows-latest
+# test-native job; T-11 switches build-android to a release-mode APK with an
+# aapt2 "no INTERNET permission" assertion (see ARCHITECTURE.md §7).
 on:
   pull_request:
     branches: [main]
