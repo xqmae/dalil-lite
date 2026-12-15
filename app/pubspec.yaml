@@ -33,6 +33,7 @@ dependencies:
     sdk: flutter
   material_ui: ^1.1.0
   pdfrx: ^3.2.0
+  unorm_dart: ^0.3.4
 
 dev_dependencies:
   flutter_test:

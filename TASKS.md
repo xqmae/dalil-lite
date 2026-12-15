@@ -21,7 +21,7 @@ Sequential execution checklist (`T-01`–`T-17`, with `T-07` split into `T-07a`/
 
 ### Phase 2: Deep Core Modules (`DocumentText`, `DocumentLibrary`, `DocumentSession`)
 
-- [ ] **T-05** `[text/]` Implement pure-Dart `DocumentText` (`PageText.status` enum, paragraph/column splitting, English de-hyphenation, per-paragraph BiDi direction, Arabic-normalized search with `unorm_dart` NFKC, *tashkil*-aware UTF-16 highlight span mapping) tuned from Gate 2 ([ARCHITECTURE.md §5](ARCHITECTURE.md)).  
+- [x] **T-05** `[text/]` Implement pure-Dart `DocumentText` (`PageText.status` enum, paragraph/column splitting, English de-hyphenation, per-paragraph BiDi direction, Arabic-normalized search with `unorm_dart` NFKC, *tashkil*-aware UTF-16 highlight span mapping) tuned from Gate 2 ([ARCHITECTURE.md §5](ARCHITECTURE.md)).  
   *Done when (Automated):* Unit tests pass for Arabic (*tashkil*), Arabic Presentation Forms, English hyphenation, mixed RTL/LTR, neutral paragraphs, 2-column jumps, whitespace-only pages, and Arabic search normalization.
 - [ ] **T-06** `[session/]` Implement internal `PdfBackend` (`pdfrx` adapter with one-shot `passwordProvider`, `pageCount < 1` rejection, structured/plain text, clean `close()` + in-memory test fake) with `native`-tagged tests on `windows-latest` ([ARCHITECTURE.md §4](ARCHITECTURE.md)).  
   *Done when (Automated):* Every fixture test (Arabic, encrypted, corrupt, page 250 of 300-page PDF) passes on `windows-latest`, and every opened document is closed (open/close counts balance in the adapter).
