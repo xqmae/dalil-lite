@@ -52,38 +52,18 @@ while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
   fi
 done
 
-app_changed=0
-backend_changed=0
-
-if printf '%s\n' "$changed_files" | grep -Eq '^app/'; then
-  app_changed=1
-fi
-if [ -d "$repo_root/backend" ] && printf '%s\n' "$changed_files" | grep -Eq '^backend/'; then
-  backend_changed=1
-fi
-
-if [ "$app_changed" -eq 0 ] && [ "$backend_changed" -eq 0 ]; then
-  printf 'pre-push: no app/ or backend/ changes detected; skipping Flutter/pytest checks.\n'
+if ! printf '%s\n' "$changed_files" | grep -Eq '^app/'; then
+  printf 'pre-push: no app/ changes detected; skipping Flutter checks.\n'
   exit 0
 fi
 
-if [ "$app_changed" -eq 1 ]; then
-  printf 'pre-push: app/ changed — running Flutter verification suite...\n'
-  (
-    cd "$repo_root/app"
-    run_flutter pub get --enforce-lockfile
-    run_dart format --output=none --set-exit-if-changed .
-    run_flutter analyze --fatal-infos
-    run_flutter test
-  )
-fi
-
-if [ "$backend_changed" -eq 1 ]; then
-  printf 'pre-push: backend/ changed — running pytest...\n'
-  (
-    cd "$repo_root/backend"
-    pytest
-  )
-fi
+printf 'pre-push: app/ changed — running Flutter verification suite...\n'
+(
+  cd "$repo_root/app"
+  run_flutter pub get --enforce-lockfile
+  run_dart format --output=none --set-exit-if-changed .
+  run_flutter analyze --fatal-infos
+  run_flutter test
+)
 
 exit 0

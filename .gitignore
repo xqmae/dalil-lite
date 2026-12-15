@@ -25,3 +25,7 @@ migrate_working_dir/
 
 # FVM Version Cache
 .fvm/
+
+# Local coding-agent skills
+.agents/
+skills-lock.json

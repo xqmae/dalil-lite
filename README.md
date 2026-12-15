@@ -1,19 +1,19 @@
 # Dalil Lite
 
-Accessible, local-first PDF reader with Arabic (including *tashkil*) and English support, offline OCR, and optional cloud study assistance.
+Accessible, strictly offline PDF reader for blind and low-vision readers working with Arabic (including *tashkil*), English, and mixed RTL/LTR documents — with on-device OCR and zero network permissions.
 
-**Target Platforms:** Windows 10/11 (64-bit) & Android 10+ (API 29+)
+**Target Platforms:** Windows 10/11 (64-bit, NVDA) & Android 10+ (API 29+, TalkBack)
 
 ## Repository Layout
 
-- `AGENTS.md` — Coding-agent rules, verification commands, package allowlist, and guardrails
-- `SPEC.md` — Full product, architecture, SQLite schema, OCR, and API specification
-- `PLAN.md` — Sequential execution checklist (`T-01`–`T-26`) and acceptance criteria (`AC-01`–`AC-24`)
-- `docs/DESIGN_RATIONALE.md` — Design rationales and glossary explaining key architecture choices
-- `docs/decisions/` — Human Gate verdicts (`gate1_nvda.md`–`gate4_auth.md`)
-- `app/` — Flutter client (Windows & Android, English & Arabic UI)
-- `backend/` — Python/FastAPI HTTPS Cloud AI proxy (Phase 5+)
-- `.githooks/` — Tracked `pre-commit` (fast staged guardrails) and path-aware `pre-push` hooks
+- [GLOSSARY.md](GLOSSARY.md) — Canonical domain vocabulary
+- [SPEC.md](SPEC.md) — Product specification (what Dalil Lite does and why)
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Technical architecture (`DocumentLibrary`, `DocumentSession`, `DocumentText`, platform configs, OCR outline, CI)
+- [TASKS.md](TASKS.md) — Sequential execution checklist (`T-01`–`T-17`) and acceptance criteria (`AC-01`–`AC-15`)
+- [docs/adr/](docs/adr/) — Architecture Decision Records & Human Gate verdicts
+- [AGENTS.md](AGENTS.md) — Coding-agent workflow, verification commands & package allowlist
+- `app/` — Flutter client (`library/`, `session/`, `text/`, `ui/`)
+- `.githooks/` — Tracked `pre-commit` and `pre-push` hooks
 - `.fvmrc` — Pinned Flutter SDK version (`3.50.0` / Dart `3.14.0`)
 
 ## Local Development (FVM)
@@ -26,7 +26,7 @@ Enable the tracked Git hooks once per clone:
 git config core.hooksPath .githooks
 ```
 
-Run Flutter commands from `app/`:
+Run Flutter checks from `app/`:
 
 ```bash
 cd app

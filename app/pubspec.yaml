@@ -1,5 +1,5 @@
 name: dalil_lite
-description: "Dalil Lite — Accessible, local-first Arabic & English PDF reader."
+description: "Dalil Lite — Accessible, offline Arabic & English PDF reader."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
