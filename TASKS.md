@@ -16,7 +16,7 @@ Sequential execution checklist (`T-01`–`T-17`, with `T-07` split into `T-07a`/
   *Done when (Automated):* Fonts, generator, all fixture categories, expected texts, and README are committed; CI never runs the generator.
 - [x] **T-03** `[Accessibility]` **[HUMAN GATE 1 — Windows NVDA & Android TalkBack]** Evolve the `main.dart` harness to validate keyboard + NVDA reading of `Text`, `SelectableText`, `TextField`, autofocused `AlertDialog`, single-announcement live regions, and dialog focus restoration (plus Android TalkBack sanity check); decide if minimal Windows paragraph TTS fallback is needed (any TTS package requires user approval per [AGENTS.md §4](AGENTS.md)).  
   *Done when:* Written verdict (widget choice, live-region pattern, TTS decision) is committed as an ADR in `docs/adr/`.
-- [ ] **T-04** `[Text Extraction]` **[HUMAN GATE 2 — Arabic Extraction & Geometry]** Evaluate `pdfrx` structured text on synthetic and real-world Arabic *tashkil* and English PDFs; measure logical word order, diacritic fidelity, Arabic Presentation Form output, and vertical line gaps.  
+- [x] **T-04** `[Text Extraction]` **[HUMAN GATE 2 — Arabic Extraction & Geometry]** Evaluate `pdfrx` structured text on synthetic and real-world Arabic *tashkil* and English PDFs; measure logical word order, diacritic fidelity, Arabic Presentation Form output, and vertical line gaps.  
   *Done when:* Extraction matches expected-text fixtures; normalization and line-gap threshold are committed as an ADR in `docs/adr/`.
 
 ### Phase 2: Deep Core Modules (`DocumentText`, `DocumentLibrary`, `DocumentSession`)
