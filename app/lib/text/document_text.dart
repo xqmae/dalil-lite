@@ -239,9 +239,9 @@ abstract final class DocumentText {
       for (final e in entries)
         if (e.line.bounds.height > 0) e.line.bounds.height,
     ]..sort();
-    final medianLineHeight = heights.isEmpty
+    final baselineLineHeight = heights.isEmpty
         ? 14.0
-        : heights[heights.length ~/ 2];
+        : heights[heights.length ~/ 4];
 
     final positiveSteps = <double>[];
     for (var i = 1; i < entries.length; i++) {
@@ -257,14 +257,14 @@ abstract final class DocumentText {
 
     final double splitThreshold;
     if (entries.length < 3 || positiveSteps.isEmpty) {
-      splitThreshold = medianLineHeight * shortPageStepToHeightRatio;
+      splitThreshold = baselineLineHeight * shortPageStepToHeightRatio;
     } else {
       // Lower quartile tracks the intra-paragraph line step even on short pages
       // where half or more of the line breaks are paragraph breaks.
       final lowerQuartileStep = positiveSteps[positiveSteps.length ~/ 4];
       final clampedBaseline = math.min(
         lowerQuartileStep,
-        medianLineHeight * maxBaselineStepToHeightRatio,
+        baselineLineHeight * maxBaselineStepToHeightRatio,
       );
       splitThreshold = clampedBaseline * paragraphStepMultiplier;
     }
