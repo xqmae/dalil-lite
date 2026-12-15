@@ -4,6 +4,7 @@ import 'dart:ui' show Rect;
 
 import 'package:dalil_lite/session/pdf_backend.dart';
 import 'package:dalil_lite/text/document_text.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:pdfrx/pdfrx.dart';
 
 /// Production [PdfBackend] backed by `pdfrx` (PDFium FFI).
@@ -150,7 +151,11 @@ class _PdfrxDocumentHandle implements PdfDocumentHandle {
     if (raw == null || raw.fullText.trim().isEmpty) {
       return const <TextLine>[];
     }
-    return _extractLinesFromRaw(page, raw);
+    return extractLinesFromRawForTest(
+      pageHeight: page.height,
+      fullText: raw.fullText,
+      charRects: raw.charRects,
+    );
   }
 
   @override
@@ -165,7 +170,11 @@ class _PdfrxDocumentHandle implements PdfDocumentHandle {
     if (!raw.fullText.codeUnits.any(_isArabicLetter)) {
       return raw.fullText.replaceAll('\u0002', '');
     }
-    final lines = _extractLinesFromRaw(page, raw);
+    final lines = extractLinesFromRawForTest(
+      pageHeight: page.height,
+      fullText: raw.fullText,
+      charRects: raw.charRects,
+    );
     return lines.map((line) => line.text).join('\n');
   }
 
@@ -185,6 +194,20 @@ class _PdfrxDocumentHandle implements PdfDocumentHandle {
 // Gate 2 raw-PDFium line extractor (ADR 0003)
 // ---------------------------------------------------------------------------
 
+enum _ArabicExtractionMode {
+  /// English or clean logical-order Arabic stream (preserve stream + spaces).
+  directLogical,
+
+  /// Clean visual-LTR Arabic stream with intact lines & explicit spaces
+  /// (preserve spaces & cluster order, reverse Arabic words + RTL token order).
+  visualLtrStream,
+
+  /// Diacritic-shattered stream (e.g. Chromium/Skia `/ActualText` with floating
+  /// `Td` mark jumps): reconstruct lines, reunite split `[base + marks]`, and
+  /// infer word spaces without inflating normal Arabic letters.
+  diacriticGeometry,
+}
+
 bool _isTashkil(int c) => (c >= 0x064B && c <= 0x065F) || c == 0x0670;
 
 bool _isArabicLetter(int c) =>
@@ -195,36 +218,109 @@ bool _isArabicLetter(int c) =>
     (c >= 0xFB50 && c <= 0xFDFF) ||
     (c >= 0xFE70 && c <= 0xFEFF);
 
-bool _isLatinOrDigit(int c) =>
-    (c >= 0x41 && c <= 0x5A) ||
-    (c >= 0x61 && c <= 0x7A) ||
-    (c >= 0x30 && c <= 0x39);
+bool _isDigit(int c) => c >= 0x30 && c <= 0x39;
 
-List<TextLine> _extractLinesFromRaw(PdfPage page, PdfPageRawText raw) {
-  final text = raw.fullText;
-  final rects = raw.charRects;
-  if (text.isEmpty || text.length != rects.length) {
+bool _isLatinOrDigit(int c) =>
+    (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || _isDigit(c);
+
+bool _isAttachPunct(int c) =>
+    c == 0x2E || // .
+    c == 0x2C || // ,
+    c == 0x3A || // :
+    c == 0x3B || // ;
+    c == 0x21 || // !
+    c == 0x3F || // ?
+    c == 0x2D || // -
+    c == 0x060C || // ،
+    c == 0x061B || // ؛
+    c == 0x061F; // ؟
+
+bool _isWordFinalOnlyArabicBase(int code) =>
+    code == 0x0629 || // ة (Ta Marbuta)
+    code == 0x0649; // ى (Alef Maqsura)
+
+/// Mirrors paired brackets ONLY when they are inverted (visual-LTR encoding of
+/// an RTL parenthesized expression such as `)42(` or `]1[`), so normal LTR
+/// expressions like `(1.0)` inside `Dalil Lite (1.0)` are never flipped.
+String _fixInvertedRtlBrackets(String input) {
+  final hasInverted =
+      RegExp(r'\)\s*[^()]+\s*\(').hasMatch(input) ||
+      RegExp(r'\]\s*[^\[\]]+\s*\[').hasMatch(input) ||
+      RegExp(r'»\s*[^«»]+\s*«').hasMatch(input);
+  if (!hasInverted) return input;
+  return _mirrorRtlBrackets(input);
+}
+
+String _mirrorRtlBrackets(String input) {
+  return input.replaceAllMapped(RegExp(r'[()\[\]{}«»]'), (m) {
+    return switch (m.group(0)) {
+      '(' => ')',
+      ')' => '(',
+      '[' => ']',
+      ']' => '[',
+      '{' => '}',
+      '}' => '{',
+      '«' => '»',
+      '»' => '«',
+      _ => m.group(0)!,
+    };
+  });
+}
+
+/// Exposed for pure-Dart unit testing of Arabic extraction classification and
+/// ordering across logical-order, visual-LTR, and diacritic-shattered PDFs.
+@visibleForTesting
+List<TextLine> extractLinesFromRawForTest({
+  required double pageHeight,
+  required String fullText,
+  required List<PdfRect> charRects,
+}) {
+  if (fullText.isEmpty || fullText.length != charRects.length) {
     return const <TextLine>[];
   }
 
-  final hasArabic = text.codeUnits.any(_isArabicLetter);
-  if (!hasArabic || !_needsArabicGeometryReconstruction(text, rects)) {
-    return _extractDirectStreamLines(page, raw);
+  final hasArabic = fullText.codeUnits.any(_isArabicLetter);
+  if (!hasArabic) {
+    return _extractDirectStreamLines(pageHeight, fullText, charRects);
   }
-  return _reconstructArabicGeometryLines(page, raw);
+
+  final mode = _classifyArabicStream(fullText, charRects);
+  return switch (mode) {
+    _ArabicExtractionMode.directLogical => _extractDirectStreamLines(
+      pageHeight,
+      fullText,
+      charRects,
+    ),
+    _ArabicExtractionMode.visualLtrStream => _extractVisualLtrStreamLines(
+      pageHeight,
+      fullText,
+      charRects,
+    ),
+    _ArabicExtractionMode.diacriticGeometry => _reconstructArabicGeometryLines(
+      pageHeight,
+      fullText,
+      charRects,
+    ),
+  };
 }
 
-/// Detects whether an Arabic page is stored in visual-LTR order or shattered
-/// across fake `\r\n` breaks at diacritics (e.g., Chromium/Skia PDFs where
-/// PDFium ignores `/ActualText`), versus clean logical-order Arabic streams
-/// where consecutive Arabic letters step right-to-left cleanly.
-bool _needsArabicGeometryReconstruction(String text, List<PdfRect> rects) {
+/// Classifies an Arabic PDFium stream into:
+/// - [directLogical]: clean logical-order RTL stream (Word, XeLaTeX, InDesign,
+///   Google Docs) — never routed into geometry reconstruction!
+/// - [visualLtrStream]: clean visual-LTR stream with intact lines and real
+///   spaces (older Word/pdftex/Presentation Forms) — reorders tokens while
+///   preserving explicit spaces and cluster order.
+/// - [diacriticGeometry]: diacritic-shattered stream (Chromium/Skia
+///   `/ActualText` with floating `Td` marks).
+_ArabicExtractionMode _classifyArabicStream(String text, List<PdfRect> rects) {
   var visualLtrPairs = 0;
   var logicalRtlPairs = 0;
   var leadingMarkFragments = 0;
 
   var startOfLine = true;
   int? prevArabicIdx;
+  final arabicHeights = <double>[];
+
   for (var i = 0; i < text.length; i++) {
     final code = text.codeUnitAt(i);
     if (code == 0x0A || code == 0x0D) {
@@ -232,7 +328,7 @@ bool _needsArabicGeometryReconstruction(String text, List<PdfRect> rects) {
       prevArabicIdx = null;
       continue;
     }
-    if (code == 0x20 || code == 0x09) {
+    if (code == 0x20 || code == 0x09 || code == 0xA0) {
       prevArabicIdx = null;
       continue;
     }
@@ -242,6 +338,9 @@ bool _needsArabicGeometryReconstruction(String text, List<PdfRect> rects) {
     startOfLine = false;
 
     if (_isArabicLetter(code) && rects[i].isNotEmpty) {
+      final h = (rects[i].top - rects[i].bottom).abs();
+      if (h > 0) arabicHeights.add(h);
+
       if (prevArabicIdx != null) {
         final prevBox = rects[prevArabicIdx];
         final curBox = rects[i];
@@ -259,52 +358,98 @@ bool _needsArabicGeometryReconstruction(String text, List<PdfRect> rects) {
     }
   }
 
-  // Trigger geometry reconstruction if combining marks start lines (diacritic
-  // line-shattering) or a meaningful share of Arabic pairs advance left-to-right.
-  if (leadingMarkFragments > 0) return true;
-  if (visualLtrPairs > 0 && visualLtrPairs * 3 >= logicalRtlPairs) return true;
+  // Check for true horizontal line-shattering: consecutive `\n`-separated
+  // fragments that strongly overlap vertically (> 40% of smaller height) AND
+  // sit side-by-side horizontally (minimal X overlap). Stacked single-spaced
+  // lines do NOT trigger this check.
+  var horizontalShatterBreaks = 0;
+  double? prevBot;
+  double? prevTop;
+  double? prevLeft;
+  double? prevRight;
+  var curBot = double.infinity;
+  var curTop = double.negativeInfinity;
+  var curLeft = double.infinity;
+  var curRight = double.negativeInfinity;
 
-  // Also check if consecutive newline-separated fragments overlap heavily in Y
-  // (indicative of PDFium breaking a single Arabic line at Td mark jumps).
-  var sameYBreaks = 0;
-  double? prevLineTop;
-  double? prevLineBot;
-  var curTop = double.infinity;
-  var curBot = double.negativeInfinity;
+  void finishLineSpan() {
+    if (curBot.isFinite && curTop.isFinite) {
+      if (prevBot != null && prevTop != null) {
+        final yOverlap =
+            math.min(prevTop!, curTop) - math.max(prevBot!, curBot);
+        final minH = math.min(prevTop! - prevBot!, curTop - curBot);
+        final xOverlap =
+            math.min(prevRight!, curRight) - math.max(prevLeft!, curLeft);
+        if (minH > 0 && yOverlap > minH * 0.40 && xOverlap < 4.0) {
+          horizontalShatterBreaks += 1;
+        }
+      }
+      prevBot = curBot;
+      prevTop = curTop;
+      prevLeft = curLeft;
+      prevRight = curRight;
+    }
+    curBot = double.infinity;
+    curTop = double.negativeInfinity;
+    curLeft = double.infinity;
+    curRight = double.negativeInfinity;
+  }
+
   for (var i = 0; i < text.length; i++) {
     final code = text.codeUnitAt(i);
     if (code == 0x0A) {
-      if (curTop.isFinite) {
-        if (prevLineTop != null && prevLineBot != null) {
-          final overlap =
-              math.min(prevLineBot, curBot) - math.max(prevLineTop, curTop);
-          if (overlap > -4.0) {
-            sameYBreaks += 1;
-          }
-        }
-        prevLineTop = curTop;
-        prevLineBot = curBot;
-      }
-      curTop = double.infinity;
-      curBot = double.negativeInfinity;
+      finishLineSpan();
       continue;
     }
-    if (code == 0x0D || code == 0x20 || code == 0x09) continue;
+    if (code == 0x0D || code == 0x20 || code == 0x09 || code == 0xA0) continue;
     final r = rects[i];
     if (r.isNotEmpty) {
-      if (r.bottom < curTop) curTop = r.bottom;
-      if (r.top > curBot) curBot = r.top;
+      if (r.bottom < curBot) curBot = r.bottom;
+      if (r.top > curTop) curTop = r.top;
+      if (r.left < curLeft) curLeft = r.left;
+      if (r.right > curRight) curRight = r.right;
     }
   }
-  return sameYBreaks >= 2;
+  finishLineSpan();
+
+  // Check whether a noticeable fraction of Arabic base glyphs are tiny floating
+  // diacritic boxes (< 38% of cap height), which is the Skia `/ActualText`
+  // signature.
+  var floatingProxyRatio = 0.0;
+  if (arabicHeights.length >= 6) {
+    final sorted = List<double>.of(arabicHeights)..sort();
+    final capH = sorted[(sorted.length * 3) ~/ 4];
+    if (capH >= 7.0) {
+      final tinyCount = sorted.where((h) => h < capH * 0.38).length;
+      floatingProxyRatio = tinyCount / sorted.length;
+    }
+  }
+
+  final isDiacriticShattered =
+      leadingMarkFragments > 0 ||
+      horizontalShatterBreaks >= 2 ||
+      floatingProxyRatio >= 0.08;
+  if (isDiacriticShattered) {
+    return _ArabicExtractionMode.diacriticGeometry;
+  }
+
+  final isVisualLtr =
+      visualLtrPairs > 0 && visualLtrPairs * 2 >= logicalRtlPairs;
+  if (isVisualLtr) {
+    return _ArabicExtractionMode.visualLtrStream;
+  }
+
+  return _ArabicExtractionMode.directLogical;
 }
 
 /// Preserves clean stream-order lines directly (used for English and clean
 /// logical-order Arabic PDFs) while converting bounds to top-down coordinates
 /// and preserving trailing `U+0002` soft-hyphens for `DocumentText`.
-List<TextLine> _extractDirectStreamLines(PdfPage page, PdfPageRawText raw) {
-  final text = raw.fullText;
-  final rects = raw.charRects;
+List<TextLine> _extractDirectStreamLines(
+  double pageHeight,
+  String text,
+  List<PdfRect> rects,
+) {
   final lines = <TextLine>[];
 
   final buf = StringBuffer();
@@ -314,7 +459,7 @@ List<TextLine> _extractDirectStreamLines(PdfPage page, PdfPageRawText raw) {
   var right = double.negativeInfinity;
 
   void flush() {
-    final s = buf.toString().replaceAll(RegExp(r'[ \t]+'), ' ').trim();
+    final s = buf.toString().replaceAll(RegExp(r'[ \t\u00A0]+'), ' ').trim();
     if (s.isNotEmpty && top.isFinite) {
       lines.add(
         TextLine(text: s, bounds: Rect.fromLTRB(left, top, right, bottom)),
@@ -344,11 +489,15 @@ List<TextLine> _extractDirectStreamLines(PdfPage page, PdfPageRawText raw) {
       buf.write('-');
       continue;
     }
+    if (code == 0xA0) {
+      buf.write(' ');
+      continue;
+    }
     buf.writeCharCode(code);
     final r = rects[i];
     if (r.isNotEmpty && code != 0x20 && code != 0x09) {
-      final t = page.height - r.top;
-      final b = page.height - r.bottom;
+      final t = pageHeight - r.top;
+      final b = pageHeight - r.bottom;
       if (t < top) top = t;
       if (b > bottom) bottom = b;
       if (r.left < left) left = r.left;
@@ -356,6 +505,201 @@ List<TextLine> _extractDirectStreamLines(PdfPage page, PdfPageRawText raw) {
     }
   }
   flush();
+  return lines;
+}
+
+/// Reorders clean visual-LTR Arabic lines WITHOUT discarding explicit `0x20`
+/// spaces and WITHOUT `centerX`-sorting overlapping Arabic glyphs.
+List<TextLine> _extractVisualLtrStreamLines(
+  double pageHeight,
+  String text,
+  List<PdfRect> rects,
+) {
+  final lines = <TextLine>[];
+  var lineStart = 0;
+
+  void processLine(int start, int end) {
+    if (start >= end) return;
+
+    var top = double.infinity;
+    var bottom = double.negativeInfinity;
+    var left = double.infinity;
+    var right = double.negativeInfinity;
+    final heights = <double>[];
+
+    for (var i = start; i < end; i++) {
+      final code = text.codeUnitAt(i);
+      if (code == 0x0D || code == 0x20 || code == 0x09 || code == 0xA0) {
+        continue;
+      }
+      final r = rects[i];
+      if (r.isNotEmpty) {
+        final t = pageHeight - r.top;
+        final b = pageHeight - r.bottom;
+        if (t < top) top = t;
+        if (b > bottom) bottom = b;
+        if (r.left < left) left = r.left;
+        if (r.right > right) right = r.right;
+        if (!_isTashkil(code) && b - t > 0) heights.add(b - t);
+      }
+    }
+    if (!top.isFinite) return;
+
+    heights.sort();
+    final lineH = heights.isEmpty ? 12.0 : heights[(heights.length * 3) ~/ 4];
+
+    // Group stream into grapheme clusters `[base, marks]` separated by explicit
+    // whitespace OR unmistakable wide geometric gaps (> 0.55 * lineH).
+    final tokens = <List<String>>[];
+    var currentToken = <String>[];
+    final pendingLeadingMarks = <int>[];
+    double? prevRight;
+    int? prevBaseCode;
+
+    void flushToken() {
+      if (currentToken.isNotEmpty) {
+        tokens.add(currentToken);
+        currentToken = <String>[];
+      }
+    }
+
+    for (var i = start; i < end; i++) {
+      final code = text.codeUnitAt(i);
+      if (code == 0x0D || code == 0x0002) continue;
+      if (code == 0x20 || code == 0x09 || code == 0xA0) {
+        flushToken();
+        prevRight = null;
+        prevBaseCode = null;
+        continue;
+      }
+
+      if (_isTashkil(code)) {
+        if (currentToken.isNotEmpty) {
+          currentToken[currentToken.length - 1] =
+              '${currentToken.last}${String.fromCharCode(code)}';
+        } else {
+          pendingLeadingMarks.add(code);
+        }
+        continue;
+      }
+
+      final r = rects[i];
+      if (prevRight != null && r.isNotEmpty && currentToken.isNotEmpty) {
+        final gap = r.left - prevRight;
+        final prevAr = prevBaseCode != null && _isArabicLetter(prevBaseCode);
+        final nextAr = _isArabicLetter(code);
+        final prevLat = prevBaseCode != null && _isLatinOrDigit(prevBaseCode);
+        final nextLat = _isLatinOrDigit(code);
+        final scriptChange = (prevAr && nextLat) || (prevLat && nextAr);
+        if (scriptChange || gap > lineH * 0.55) {
+          flushToken();
+        }
+      }
+
+      var cluster = String.fromCharCode(code);
+      if (pendingLeadingMarks.isNotEmpty) {
+        cluster += String.fromCharCodes(pendingLeadingMarks);
+        pendingLeadingMarks.clear();
+      }
+      currentToken.add(cluster);
+
+      if (r.isNotEmpty) {
+        prevRight = r.right;
+      }
+      prevBaseCode = code;
+    }
+    flushToken();
+    if (tokens.isEmpty) return;
+
+    bool tokIsArabic(List<String> tok) =>
+        tok.any((cluster) => cluster.codeUnits.any(_isArabicLetter));
+    bool tokIsLtr(List<String> tok) =>
+        !tokIsArabic(tok) &&
+        tok.any((cluster) => cluster.codeUnits.any(_isLatinOrDigit));
+
+    var arabicChars = 0;
+    var latinChars = 0;
+    for (final tok in tokens) {
+      for (final cluster in tok) {
+        for (final unit in cluster.codeUnits) {
+          if (_isArabicLetter(unit)) {
+            arabicChars += 1;
+          } else if (_isLatinOrDigit(unit)) {
+            latinChars += 1;
+          }
+        }
+      }
+    }
+    final isRtlLine = arabicChars > 0 && arabicChars >= latinChars;
+
+    String renderTok(List<String> tok) {
+      if (tokIsArabic(tok)) {
+        final buf = StringBuffer();
+        for (var i = tok.length - 1; i >= 0; i--) {
+          final cluster = tok[i];
+          buf.write(isRtlLine ? _mirrorRtlBrackets(cluster) : cluster);
+        }
+        return buf.toString();
+      }
+      final joined = tok.join();
+      return isRtlLine ? _fixInvertedRtlBrackets(joined) : joined;
+    }
+
+    final ordered = <String>[];
+    if (!isRtlLine) {
+      var i = 0;
+      while (i < tokens.length) {
+        if (tokIsArabic(tokens[i])) {
+          var j = i;
+          while (j < tokens.length && tokIsArabic(tokens[j])) {
+            j++;
+          }
+          for (var k = j - 1; k >= i; k--) {
+            ordered.add(renderTok(tokens[k]));
+          }
+          i = j;
+        } else {
+          ordered.add(renderTok(tokens[i]));
+          i++;
+        }
+      }
+    } else {
+      var i = tokens.length - 1;
+      while (i >= 0) {
+        if (tokIsLtr(tokens[i])) {
+          var j = i;
+          while (j >= 0 && tokIsLtr(tokens[j])) {
+            j--;
+          }
+          for (var k = j + 1; k <= i; k++) {
+            ordered.add(renderTok(tokens[k]));
+          }
+          i = j;
+        } else {
+          ordered.add(renderTok(tokens[i]));
+          i--;
+        }
+      }
+    }
+
+    final lineText = ordered.join(' ').trim();
+    if (lineText.isNotEmpty) {
+      lines.add(
+        TextLine(
+          text: lineText,
+          bounds: Rect.fromLTRB(left, top, right, bottom),
+        ),
+      );
+    }
+  }
+
+  for (var i = 0; i < text.length; i++) {
+    if (text.codeUnitAt(i) == 0x0A) {
+      processLine(lineStart, i);
+      lineStart = i + 1;
+    }
+  }
+  processLine(lineStart, text.length);
   return lines;
 }
 
@@ -377,24 +721,59 @@ class _Glyph {
   final double bottom;
 
   double get centerX => (left + right) / 2;
+  double get width => right - left;
   double get height => bottom - top;
   bool get isMark => _isTashkil(codeUnit);
 }
 
+class _SpaceMarker {
+  const _SpaceMarker({
+    required this.streamIndex,
+    required this.x,
+    required this.y,
+  });
+
+  final int streamIndex;
+  final double x;
+  final double y;
+}
+
 class _Cluster {
-  _Cluster(this.base) : left = base.left, right = base.right;
+  _Cluster(this.base, {required this.isFloatingProxy})
+    : left = base.left,
+      right = base.right,
+      top = base.top,
+      bottom = base.bottom;
 
   final _Glyph base;
+  final bool isFloatingProxy;
   final List<_Glyph> marks = <_Glyph>[];
   double left;
   double right;
+  final double top;
+  final double bottom;
 
   double get centerX => (left + right) / 2;
+  double get width => right - left;
 
   void addMark(_Glyph m) {
     marks.add(m);
     if (m.left < left) left = m.left;
     if (m.right > right) right = m.right;
+  }
+
+  bool hasWordFinalTanwinBefore(int nextCode) {
+    for (final m in marks) {
+      if (m.codeUnit == 0x064C || m.codeUnit == 0x064D) {
+        // Dammatan (ٌ) and Kasratan (ٍ) are strictly word-final.
+        return true;
+      }
+      if (m.codeUnit == 0x064B && nextCode != 0x0627 && nextCode != 0x0649) {
+        // Fathatan (ً) is word-final unless followed by silent ا or ى.
+        return true;
+      }
+    }
+    return false;
   }
 
   String get text {
@@ -414,43 +793,49 @@ class _Cluster {
   }
 }
 
-class _LineBand {
-  _LineBand(this.glyphs, this.top, this.bottom, this.left, this.right);
-
-  final List<_Glyph> glyphs;
-  double top;
-  double bottom;
-  double left;
-  double right;
-
-  void merge(_LineBand other) {
-    glyphs.addAll(other.glyphs);
-    if (other.top < top) top = other.top;
-    if (other.bottom > bottom) bottom = other.bottom;
-    if (other.left < left) left = other.left;
-    if (other.right > right) right = other.right;
+double _estimatedFloatingArabicWidth(int code, double lineH) {
+  // Wide 3-tooth / bowl letters (س ش ص ض).
+  if (code == 0x0633 || code == 0x0634 || code == 0x0635 || code == 0x0636) {
+    return lineH * 0.92;
   }
+  // Narrow letters (ا أ إ آ ٱ ل ر ز د ذ و ة).
+  if (code == 0x0627 ||
+      code == 0x0623 ||
+      code == 0x0625 ||
+      code == 0x0622 ||
+      code == 0x0671 ||
+      code == 0x0644 ||
+      code == 0x0631 ||
+      code == 0x0632 ||
+      code == 0x062F ||
+      code == 0x0630 ||
+      code == 0x0648 ||
+      code == 0x0629) {
+    return lineH * 0.42;
+  }
+  return lineH * 0.62;
 }
 
 List<TextLine> _reconstructArabicGeometryLines(
-  PdfPage page,
-  PdfPageRawText raw,
+  double pageHeight,
+  String text,
+  List<PdfRect> rects,
 ) {
-  final text = raw.fullText;
-  final rects = raw.charRects;
-
   final allGlyphs = <_Glyph>[];
+  final allSpaces = <_SpaceMarker>[];
+
   for (var i = 0; i < text.length; i++) {
     final code = text.codeUnitAt(i);
-    if (code == 0x0A ||
-        code == 0x0D ||
-        code == 0x20 ||
-        code == 0x09 ||
-        code == 0xA0 ||
-        code == 0x0002) {
+    final r = rects[i];
+    if (code == 0x20 || code == 0xA0) {
+      allSpaces.add(
+        _SpaceMarker(streamIndex: i, x: r.left, y: pageHeight - r.bottom),
+      );
       continue;
     }
-    final r = rects[i];
+    if (code == 0x0A || code == 0x0D || code == 0x09 || code == 0x0002) {
+      continue;
+    }
     if (r.isEmpty) continue;
     allGlyphs.add(
       _Glyph(
@@ -458,8 +843,8 @@ List<TextLine> _reconstructArabicGeometryLines(
         streamIndex: i,
         left: r.left,
         right: r.right,
-        top: page.height - r.top,
-        bottom: page.height - r.bottom,
+        top: pageHeight - r.top,
+        bottom: pageHeight - r.bottom,
       ),
     );
   }
@@ -467,86 +852,191 @@ List<TextLine> _reconstructArabicGeometryLines(
 
   final tallHeights =
       allGlyphs
-          .where((g) => !g.isMark && g.height >= 8.0)
+          .where((g) => !g.isMark && g.height >= 7.0)
           .map((g) => g.height)
           .toList()
         ..sort();
-  final medianHeight = tallHeights.isEmpty
+  final pageCapHeight = tallHeights.isEmpty
       ? 14.0
-      : tallHeights[tallHeights.length ~/ 2];
+      : tallHeights[(tallHeights.length * 3) ~/ 4];
 
-  final chunks = _splitColumnChunks(allGlyphs, medianHeight);
+  final chunks = _splitColumnChunks(allGlyphs, pageCapHeight);
   final result = <TextLine>[];
 
   for (final chunk in chunks) {
-    final sortedByTop = List<_Glyph>.of(chunk)
-      ..sort((a, b) => a.top.compareTo(b.top));
-    final bands = <_LineBand>[];
-    final mergeGapTol = medianHeight * 0.45;
+    // 1) Cluster main-body glyphs strictly by vertical overlap so tightly
+    //    spaced consecutive lines never merge together.
+    final mainThreshold = pageCapHeight * 0.44;
+    final mainGlyphs =
+        chunk.where((g) => !g.isMark && g.height >= mainThreshold).toList()
+          ..sort((a, b) => a.top.compareTo(b.top));
 
-    for (final g in sortedByTop) {
-      final band = _LineBand([g], g.top, g.bottom, g.left, g.right);
+    if (mainGlyphs.isEmpty) {
+      continue;
+    }
+
+    final bands = <List<_Glyph>>[];
+    final bandTops = <double>[];
+    final bandBots = <double>[];
+    for (final g in mainGlyphs) {
       if (bands.isEmpty) {
-        bands.add(band);
+        bands.add(<_Glyph>[g]);
+        bandTops.add(g.top);
+        bandBots.add(g.bottom);
       } else {
-        final last = bands.last;
-        if (band.top - last.bottom <= mergeGapTol) {
-          last.merge(band);
+        final last = bands.length - 1;
+        if (g.top < bandBots[last] - 1.0) {
+          bands[last].add(g);
+          if (g.top < bandTops[last]) bandTops[last] = g.top;
+          if (g.bottom > bandBots[last]) bandBots[last] = g.bottom;
         } else {
-          bands.add(band);
+          bands.add(<_Glyph>[g]);
+          bandTops.add(g.top);
+          bandBots.add(g.bottom);
         }
       }
     }
 
-    for (final band in bands) {
-      final baseGlyphs = band.glyphs.where((g) => !g.isMark).toList();
-      final markGlyphs = band.glyphs.where((g) => g.isMark).toList();
+    // 2) Attach floating diacritic-proxy glyphs and combining marks to the
+    //    vertically closest main-body line band.
+    for (final g in chunk) {
+      if (!g.isMark && g.height >= mainThreshold) continue;
+      final cy = (g.top + g.bottom) / 2;
+      var bestIdx = 0;
+      var bestDist = double.infinity;
+      for (var bi = 0; bi < bands.length; bi++) {
+        final dist = cy < bandTops[bi]
+            ? (bandTops[bi] - cy)
+            : (cy > bandBots[bi] ? (cy - bandBots[bi]) : 0.0);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = bi;
+        }
+      }
+      bands[bestIdx].add(g);
+    }
+
+    for (var bi = 0; bi < bands.length; bi++) {
+      final bandGlyphs = bands[bi];
+      final baseGlyphs = bandGlyphs.where((g) => !g.isMark).toList();
+      final markGlyphs = bandGlyphs.where((g) => g.isMark).toList();
       if (baseGlyphs.isEmpty) continue;
+
+      final bandLeft = bandGlyphs.map((g) => g.left).reduce(math.min);
+      final bandRight = bandGlyphs.map((g) => g.right).reduce(math.max);
+      final bandTop = bandTops[bi];
+      final bandBot = bandBots[bi];
 
       final bandHasArabic = baseGlyphs.any((g) => _isArabicLetter(g.codeUnit));
       if (!bandHasArabic) {
-        final minIdx = band.glyphs.map((g) => g.streamIndex).reduce(math.min);
-        final maxIdx = band.glyphs.map((g) => g.streamIndex).reduce(math.max);
-        final lineText = text
+        final minIdx = bandGlyphs.map((g) => g.streamIndex).reduce(math.min);
+        final maxIdx = bandGlyphs.map((g) => g.streamIndex).reduce(math.max);
+        var lineText = text
             .substring(minIdx, maxIdx + 1)
             .replaceAll('\u0002', '')
             .replaceAll(RegExp(r'\s+'), ' ')
             .trim();
+        // Restore mirrored visual-LTR neutral RTL lines like ")42( / 2026-12-15".
+        if (RegExp(r'\)\d+\(').hasMatch(lineText)) {
+          lineText = lineText
+              .split(' ')
+              .reversed
+              .map(_mirrorRtlBrackets)
+              .join(' ');
+        }
         if (lineText.isNotEmpty) {
           result.add(
             TextLine(
               text: lineText,
-              bounds: Rect.fromLTRB(
-                band.left,
-                band.top,
-                band.right,
-                band.bottom,
-              ),
+              bounds: Rect.fromLTRB(bandLeft, bandTop, bandRight, bandBot),
             ),
           );
         }
         continue;
       }
 
-      final clusters = baseGlyphs.map(_Cluster.new).toList();
-      for (final m in markGlyphs) {
-        _Cluster? nearest;
-        var bestScore = double.infinity;
-        for (final c in clusters) {
-          if (!_isArabicLetter(c.base.codeUnit)) continue;
-          final dx = (m.centerX - c.base.centerX).abs();
-          final sameBoxY =
-              (m.top - c.base.top).abs() < 0.2 &&
-              (m.bottom - c.base.bottom).abs() < 0.2;
-          final streamDist = (m.streamIndex - c.base.streamIndex).abs();
-          final score =
-              dx + (sameBoxY ? 0.0 : 20.0) + (streamDist <= 2 ? 0.0 : 4.0);
-          if (score < bestScore) {
-            bestScore = score;
-            nearest = c;
+      // 3) Per-line scale: 75th percentile of main glyphs on this line floored
+      //    by 82% of the line's tallest glyph so lines without Alef/Lam keep a
+      //    stable font scale.
+      final lineMainHs =
+          baseGlyphs
+              .where((g) => g.height >= mainThreshold)
+              .map((g) => g.height)
+              .toList()
+            ..sort();
+      final rawLineH = lineMainHs.isEmpty
+          ? pageCapHeight
+          : lineMainHs[(lineMainHs.length * 3) ~/ 4];
+      final maxLineH = lineMainHs.isEmpty ? pageCapHeight : lineMainHs.last;
+      final lineH = math.max(rawLineH, maxLineH * 0.82);
+
+      // Determine the dominant baseline Y for this line band.
+      final bottomBuckets = <int, int>{};
+      for (final g in baseGlyphs) {
+        if (g.height >= lineH * 0.45) {
+          final bucket = (g.bottom * 2).round();
+          bottomBuckets[bucket] = (bottomBuckets[bucket] ?? 0) + 1;
+        }
+      }
+      var baselineY = bandBot;
+      var bestBucketCount = -1;
+      for (final entry in bottomBuckets.entries) {
+        if (entry.value > bestBucketCount) {
+          bestBucketCount = entry.value;
+          baselineY = entry.key / 2.0;
+        }
+      }
+
+      final bandBaselineSpaceXs = <double>[];
+      for (final sp in allSpaces) {
+        if ((sp.y - baselineY).abs() <= 0.6 &&
+            sp.x >= bandLeft - 4.0 &&
+            sp.x <= bandRight + 4.0) {
+          final insideBase = baseGlyphs.any(
+            (g) =>
+                g.height >= lineH * 0.45 &&
+                sp.x > g.left + 0.5 &&
+                sp.x < g.right - 0.5,
+          );
+          if (!insideBase) {
+            bandBaselineSpaceXs.add(sp.x);
           }
         }
-        nearest?.addMark(m);
+      }
+
+      // 4) Reunite PDFium-split `[base + marks]` boxes using exact `(top, bottom)`
+      //    sibling matching first so diacritics never jump onto adjacent letters.
+      final clusters = baseGlyphs
+          .map((g) => _Cluster(g, isFloatingProxy: g.height < lineH * 0.42))
+          .toList();
+      for (final m in markGlyphs) {
+        _Cluster? match;
+        var bestScore = double.infinity;
+
+        for (final c in clusters) {
+          if (!_isArabicLetter(c.base.codeUnit)) continue;
+          if ((m.top - c.top).abs() < 0.05 &&
+              (m.bottom - c.bottom).abs() < 0.05) {
+            final dx = (m.centerX - c.centerX).abs();
+            final streamDist = (m.streamIndex - c.base.streamIndex).abs();
+            final score = dx + (streamDist <= 3 ? 0.0 : 2.0);
+            if (score < bestScore) {
+              bestScore = score;
+              match = c;
+            }
+          }
+        }
+        if (match == null) {
+          for (final c in clusters) {
+            if (!_isArabicLetter(c.base.codeUnit)) continue;
+            final dx = (m.centerX - c.centerX).abs();
+            if (dx < bestScore) {
+              bestScore = dx;
+              match = c;
+            }
+          }
+        }
+        match?.addMark(m);
       }
 
       final arabicCount = clusters
@@ -555,18 +1045,19 @@ List<TextLine> _reconstructArabicGeometryLines(
       final latinCount = clusters
           .where((c) => _isLatinOrDigit(c.base.codeUnit))
           .length;
-      final isRtlLine = arabicCount >= latinCount;
+      final isRtlLine = arabicCount > 0 && arabicCount >= latinCount;
 
       final lineText = _orderArabicOrMixedBand(
         clusters,
         isRtlLine: isRtlLine,
-        bodyHeight: medianHeight,
+        lineH: lineH,
+        baselineSpaceXs: bandBaselineSpaceXs,
       );
       if (lineText.isNotEmpty) {
         result.add(
           TextLine(
             text: lineText,
-            bounds: Rect.fromLTRB(band.left, band.top, band.right, band.bottom),
+            bounds: Rect.fromLTRB(bandLeft, bandTop, bandRight, bandBot),
           ),
         );
       }
@@ -578,19 +1069,19 @@ List<TextLine> _reconstructArabicGeometryLines(
 
 List<List<_Glyph>> _splitColumnChunks(
   List<_Glyph> glyphs,
-  double medianHeight,
+  double pageCapHeight,
 ) {
   final chunks = <List<_Glyph>>[];
   var current = <_Glyph>[];
   double? prevBottom;
   for (final g in glyphs) {
     if (current.isNotEmpty && prevBottom != null) {
-      if (g.top < prevBottom - medianHeight * 4.0) {
+      if (g.top < prevBottom - pageCapHeight * 4.0) {
         final lastBase = current.lastWhere(
           (x) => !x.isMark,
           orElse: () => current.last,
         );
-        if ((g.left - lastBase.right).abs() > medianHeight * 3.0) {
+        if ((g.left - lastBase.right).abs() > pageCapHeight * 3.0) {
           chunks.add(current);
           current = <_Glyph>[];
           prevBottom = null;
@@ -611,47 +1102,94 @@ List<List<_Glyph>> _splitColumnChunks(
 String _orderArabicOrMixedBand(
   List<_Cluster> clusters, {
   required bool isRtlLine,
-  required double bodyHeight,
+  required double lineH,
+  required List<double> baselineSpaceXs,
 }) {
   final visual = List<_Cluster>.of(clusters)
     ..sort((a, b) => a.centerX.compareTo(b.centerX));
 
-  final tokens = <List<_Cluster>>[];
-  var current = <_Cluster>[visual.first];
-
   double effectiveLeft(_Cluster c) {
-    if (_isArabicLetter(c.base.codeUnit) && c.base.height < bodyHeight * 0.65) {
-      return c.left - bodyHeight * 0.22;
+    if (c.isFloatingProxy && _isArabicLetter(c.base.codeUnit)) {
+      final estW = _estimatedFloatingArabicWidth(c.base.codeUnit, lineH);
+      if (c.width < estW) {
+        return c.centerX - estW / 2;
+      }
     }
     return c.left;
   }
 
   double effectiveRight(_Cluster c) {
-    if (_isArabicLetter(c.base.codeUnit) && c.base.height < bodyHeight * 0.65) {
-      return c.right + bodyHeight * 0.22;
+    if (c.isFloatingProxy && _isArabicLetter(c.base.codeUnit)) {
+      final estW = _estimatedFloatingArabicWidth(c.base.codeUnit, lineH);
+      if (c.width < estW) {
+        return c.centerX + estW / 2;
+      }
     }
     return c.right;
   }
 
-  final arabicGapThreshold = bodyHeight * 0.28;
-  final latinGapThreshold = bodyHeight * 0.24;
+  final tokens = <List<_Cluster>>[];
+  var current = <_Cluster>[visual.first];
 
   for (var i = 1; i < visual.length; i++) {
-    final prev = visual[i - 1];
-    final next = visual[i];
-    final gap = effectiveLeft(next) - effectiveRight(prev);
+    final prev = visual[i - 1]; // visually left
+    final next = visual[i]; // visually right
 
     final prevAr = _isArabicLetter(prev.base.codeUnit);
     final nextAr = _isArabicLetter(next.base.codeUnit);
     final prevLat = _isLatinOrDigit(prev.base.codeUnit);
     final nextLat = _isLatinOrDigit(next.base.codeUnit);
+    final prevDigit = _isDigit(prev.base.codeUnit);
+    final nextDigit = _isDigit(next.base.codeUnit);
 
     final scriptChange = (prevAr && nextLat) || (prevLat && nextAr);
-    final threshold = (prevAr || nextAr)
-        ? arabicGapThreshold
-        : latinGapThreshold;
+    final rawGap = next.left - prev.right;
+    final adjGap = effectiveLeft(next) - effectiveRight(prev);
+    final hasBaselineSpaceBetween = baselineSpaceXs.any(
+      (sx) => sx >= prev.right - 1.5 && sx <= next.left + 1.5,
+    );
 
-    if (scriptChange || gap > threshold) {
+    bool isBreak;
+    if (scriptChange) {
+      isBreak = true;
+    } else if (_isAttachPunct(prev.base.codeUnit) ||
+        _isAttachPunct(next.base.codeUnit)) {
+      final isNumericPunct =
+          (prev.base.codeUnit == 0x2E ||
+              next.base.codeUnit == 0x2E ||
+              prev.base.codeUnit == 0x2D ||
+              next.base.codeUnit == 0x2D) &&
+          (prevDigit || nextDigit);
+      if (isNumericPunct) {
+        isBreak = rawGap > lineH * 0.55;
+      } else if (isRtlLine && _isAttachPunct(next.base.codeUnit) && prevAr) {
+        // Punctuation ends the preceding RTL word (visually on the right).
+        isBreak = rawGap > lineH * 0.18;
+      } else if (!isRtlLine && _isAttachPunct(prev.base.codeUnit) && nextLat) {
+        // Sentence punctuation ends the preceding LTR word (e.g. "changes. The").
+        isBreak = rawGap > lineH * 0.20;
+      } else {
+        isBreak = rawGap > lineH * 0.40;
+      }
+    } else if (prevAr && nextAr) {
+      // In RTL reading order, `next` (visually right) precedes `prev` (left).
+      final forcedWordBoundary =
+          _isWordFinalOnlyArabicBase(next.base.codeUnit) ||
+          next.hasWordFinalTanwinBefore(prev.base.codeUnit);
+      if (forcedWordBoundary) {
+        isBreak = true;
+      } else if (!prev.isFloatingProxy && !next.isFloatingProxy) {
+        isBreak = rawGap > lineH * 0.34;
+      } else if (hasBaselineSpaceBetween && rawGap > lineH * 0.25) {
+        isBreak = true;
+      } else {
+        isBreak = adjGap > lineH * 0.42;
+      }
+    } else {
+      isBreak = rawGap > lineH * 0.28;
+    }
+
+    if (isBreak) {
       tokens.add(current);
       current = <_Cluster>[next];
     } else {
@@ -677,7 +1215,8 @@ String _orderArabicOrMixedBand(
     for (final c in tok) {
       buf.write(c.text);
     }
-    return buf.toString();
+    final s = buf.toString();
+    return isRtlLine ? _fixInvertedRtlBrackets(s) : s;
   }
 
   if (!isRtlLine) {

@@ -72,12 +72,43 @@ void main() {
       final page = DocumentText.fromLines(pageIndex: 0, lines: lines);
       expect(page.status, PageTextStatus.nativeText);
       expect(page.paragraphs.length, 3);
+      final arText = page.toClipboardText();
+      // Regression assertions for disconnected letters, crammed words, and
+      // mark-to-base accuracy.
+      expect(
+        arText,
+        contains('دَلِيلُ القِرَاءَةِ المَيْسُورَةِ بِالتَّشْكِيلِ'),
+      );
+      expect(arText, contains('الوَاضِحَةَ تَحْفَظُ التَّشْكِيلَ الكَامِلَ'));
+      expect(
+        arText,
+        contains(
+          'المَدْرَسَةُ بَيْنَ مِيَاهٍ صَافِيَةٍ وَمَدْرَسَةٍ كَبِيرَةٍ',
+        ),
+      );
       expect(
         DocumentText.matchesQuery(await arHandle.loadPlainText(0), 'التشكيل'),
         isTrue,
       );
     } finally {
       await arHandle.close();
+    }
+
+    // Mixed RTL/LTR fixture: numeric punctuation, sentence space, and neutral
+    // RTL line restoration.
+    final mixedHandle = await backend.open('test/fixtures/mixed_rtl_ltr.pdf');
+    try {
+      final mixedPage = DocumentText.fromLines(
+        pageIndex: 0,
+        lines: await mixedHandle.loadTextLines(0),
+      );
+      final mixedText = mixedPage.toClipboardText();
+      expect(mixedText, contains('نَصٌّ مُخْتَلِطٌ عَرَبِيٌّ'));
+      expect(mixedText, contains('Dalil Lite الإِصْدَارَ 1.0 لِقِرَاءَةِ'));
+      expect(mixedText, contains('changes. The Arabic term تَشْكِيل refers'));
+      expect(mixedText, contains('2026-12-15 / (42)'));
+    } finally {
+      await mixedHandle.close();
     }
 
     // Scanned fixture -> empty lines -> noText
